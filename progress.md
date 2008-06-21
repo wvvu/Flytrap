@@ -207,3 +207,4 @@
 - SMTP `onRcptTo` 域名缓存（SQLite 本地读取无瓶颈，不增加缓存复杂度）。
 - `listUsersWithDetails` SQL 批量重写与 `countTrash` 独立计数 SQL（保持小团队场景可读性与可见性口径一致）。
 - `scripts/android/` 全套 mock 单测、`PUT /v1/settings/ai` 单字段局部传参放宽及单测端口夹具微调。
+⠀ㅤ
