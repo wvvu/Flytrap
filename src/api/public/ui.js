@@ -303,7 +303,7 @@ export function createAuthChip(label, status) {
 function authChipTone(value) {
   if (value === "pass") return "pass";
   if (value === "softfail") return "softfail";
-  if (value === "fail" || value === "permerror") return "fail";
+  if (value === "none" || value === "fail" || value === "permerror") return "fail";
   return "";
 }
 
