@@ -293,11 +293,18 @@ export function explain(err) {
 
 export function createAuthChip(label, status) {
   const value = String(status || "none").toLowerCase();
-  const calm = value === "pass" || value === "none";
+  const tone = authChipTone(value);
   const chip = document.createElement("span");
-  chip.className = "auth-chip " + (calm ? "pass" : "fail");
+  chip.className = tone ? `auth-chip ${tone}` : "auth-chip";
   chip.textContent = `${label}: ${value}`;
   return chip;
+}
+
+function authChipTone(value) {
+  if (value === "pass") return "pass";
+  if (value === "softfail") return "softfail";
+  if (value === "none" || value === "fail" || value === "permerror") return "fail";
+  return "";
 }
 
 export function formatRawHeaders(detail) {

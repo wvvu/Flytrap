@@ -1724,6 +1724,16 @@ details[open] > .collapsible-summary::before {
   background: var(--tone-danger);
 }
 
+.auth-chip.softfail {
+  color: var(--tone-spam);
+  border-color: var(--tone-spam-border);
+  background: var(--tone-spam-bg);
+}
+
+.auth-chip.softfail::before {
+  background: var(--tone-spam);
+}
+
 /* 页面滚动与设置块 */
 .page-scroll {
   padding: 28px 36px 76px;
