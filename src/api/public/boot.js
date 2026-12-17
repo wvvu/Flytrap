@@ -8,5 +8,5 @@ try {
         : "dark";
   document.documentElement.setAttribute("data-theme", theme);
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#111214");
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#141413");
 } catch (e) {}

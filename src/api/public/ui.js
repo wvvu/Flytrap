@@ -88,9 +88,6 @@ export function applyRoleUI() {
   const isOwner = state.sessionUserId === "owner";
   const roleLabel = isOwner ? "主管理员" : state.isAdmin ? "协同管理员" : "";
   const name = state.displayName || state.sessionUser || "admin";
-  const initial = (Array.from(name.trim())[0] || "A").toUpperCase();
-  if (accountAvatarChar) accountAvatarChar.textContent = initial;
-  if (hubAvatarChar) hubAvatarChar.textContent = initial;
   if (accountHubBtn) {
     accountHubBtn.dataset.role = isOwner ? "owner" : state.sessionRole;
   }
@@ -106,8 +103,6 @@ export function applyRoleUI() {
     }
     if (Array.isArray(state.allocatedMailboxes) && state.allocatedMailboxes.length > 0) {
       parts.push(`已分配 ${state.allocatedMailboxes.length} 项地址规则`);
-    } else if (isOwner) {
-      parts.push("全域兜底与系统管理");
     }
     hubUserSub.textContent = parts.join(" · ");
     hubUserSub.hidden = parts.length === 0;

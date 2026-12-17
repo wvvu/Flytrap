@@ -549,7 +549,6 @@ button.thread-row:hover {
 .summary-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent-line);
   border-radius: 10px;
   padding: 12px 16px;
   display: flex;

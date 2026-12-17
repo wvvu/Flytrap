@@ -277,29 +277,31 @@
   font-weight: 600;
 }
 
-/* 写信作为独立动作按钮，与目录导航拉开层级 */
+/* 写信作为独立动作按钮，采用克制的浮起卡片态，与目录导航区分但不刺眼 */
 .rail-btn-compose {
-  width: 56px;
-  height: 48px;
+  width: 58px;
+  height: 50px;
   margin-bottom: 6px;
-  background: var(--primary);
-  border-color: transparent;
-  color: var(--on-primary);
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 
 .rail-btn-compose .icon,
 .rail-btn-compose .label {
-  color: var(--on-primary);
+  color: var(--text-main);
   font-weight: 600;
 }
 
 .rail-btn-compose:hover {
-  background: var(--primary-hover);
+  background: var(--bg-card-active);
+  border-color: var(--text-dim);
 }
 
 .rail-btn-compose:hover .icon,
 .rail-btn-compose:hover .label {
-  color: var(--on-primary);
+  color: var(--text-main);
 }
 
 .rail-btn-sm {

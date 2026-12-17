@@ -588,7 +588,7 @@ export function refreshSendNote() {
     } else if (knownDomain) {
       badge.hidden = false;
       badge.className = "from-status-chip";
-      badge.textContent = "未配 DKIM";
+      badge.textContent = "无 DKIM";
     } else {
       badge.hidden = false;
       badge.className = "from-status-chip";

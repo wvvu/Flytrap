@@ -881,7 +881,7 @@ function createAllocationRow(user, box) {
         ? "前缀通配"
         : `精确邮箱（含 ${box.localpart}+tag）`;
   const extras = [scopeNote];
-  if (!box.dkimSigned) extras.push("未配 DKIM");
+  if (!box.dkimSigned) extras.push("无 DKIM");
   if (box.displayName) extras.push(`称呼：${box.displayName}`);
   meta.textContent = extras.join(" · ");
   copy.append(addr, meta);

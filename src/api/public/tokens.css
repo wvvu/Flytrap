@@ -1,63 +1,63 @@
-/* 视觉变量：中性石墨暗色与清爽浅色共用同一强调色体系 */
+/* 视觉变量：天然石质暗色与清爽浅色共用克制蓝强调色体系 */
 :root {
   color-scheme: dark;
-  --bg-canvas: #111214;
-  --bg-rail: #0e0f11;
-  --bg-stream: #141518;
-  --bg-workspace: #111214;
-  --bg-card: #181a1e;
-  --bg-card-hover: #1f2227;
-  --bg-card-active: #252930;
-  --bg-elevated: #1c1e23;
-  --bg-input: #14161a;
+  --bg-canvas: #141413;
+  --bg-rail: #10100f;
+  --bg-stream: #171615;
+  --bg-workspace: #141413;
+  --bg-card: #1d1c1a;
+  --bg-card-hover: #252421;
+  --bg-card-active: #2c2a27;
+  --bg-elevated: #22211e;
+  --bg-input: #171615;
 
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-focus: rgba(79, 143, 247, 0.55);
+  --border-subtle: rgba(245, 240, 232, 0.08);
+  --border-strong: rgba(245, 240, 232, 0.16);
+  --border-focus: rgba(92, 146, 224, 0.52);
 
-  --text-main: #eceef2;
-  --text-muted: #9da3ae;
-  --text-dim: #6c727f;
+  --text-main: #efede8;
+  --text-muted: #a6a29a;
+  --text-dim: #75716a;
 
-  --primary: #4f8ff7;
-  --primary-hover: #679ff9;
+  --primary: #5286d6;
+  --primary-hover: #6496e2;
   --on-primary: #ffffff;
-  --accent-soft: rgba(79, 143, 247, 0.14);
-  --accent-line: rgba(79, 143, 247, 0.34);
-  --unread-bg: rgba(79, 143, 247, 0.05);
+  --accent-soft: rgba(82, 134, 214, 0.14);
+  --accent-line: rgba(82, 134, 214, 0.32);
+  --unread-bg: rgba(245, 240, 232, 0.03);
 
-  /* 低饱和语义色阶 */
-  --tone-danger: #e57373;
-  --tone-danger-bg: rgba(229, 115, 115, 0.11);
-  --tone-danger-border: rgba(229, 115, 115, 0.3);
-  --tone-spam: #d4a373;
-  --tone-spam-bg: rgba(212, 163, 115, 0.11);
-  --tone-spam-border: rgba(212, 163, 115, 0.3);
-  --tone-promo: #8eb2ee;
-  --tone-promo-bg: rgba(79, 143, 247, 0.12);
-  --tone-promo-border: rgba(79, 143, 247, 0.3);
-  --tone-ok: #7eb896;
-  --tone-ok-bg: rgba(126, 184, 150, 0.11);
-  --tone-ok-border: rgba(126, 184, 150, 0.28);
-  --tone-gray: #9da3ae;
-  --tone-gray-bg: rgba(157, 163, 174, 0.11);
-  --tone-gray-border: rgba(157, 163, 174, 0.24);
+  /* 低饱和矿物语义色阶 */
+  --tone-danger: #e07068;
+  --tone-danger-bg: rgba(224, 112, 104, 0.11);
+  --tone-danger-border: rgba(224, 112, 104, 0.3);
+  --tone-spam: #cfa16d;
+  --tone-spam-bg: rgba(207, 161, 109, 0.11);
+  --tone-spam-border: rgba(207, 161, 109, 0.3);
+  --tone-promo: #85ace3;
+  --tone-promo-bg: rgba(82, 134, 214, 0.12);
+  --tone-promo-border: rgba(82, 134, 214, 0.3);
+  --tone-ok: #7eb490;
+  --tone-ok-bg: rgba(126, 180, 144, 0.11);
+  --tone-ok-border: rgba(126, 180, 144, 0.28);
+  --tone-gray: #a6a29a;
+  --tone-gray-bg: rgba(166, 162, 154, 0.11);
+  --tone-gray-border: rgba(166, 162, 154, 0.24);
 
   --phish: var(--tone-danger);
   --malware: var(--tone-danger);
   --spam: var(--tone-spam);
   --legit: var(--tone-ok);
   --gray: var(--tone-gray);
-  --star: #f0b232;
-  --star-bg: rgba(240, 178, 50, 0.12);
-  --star-border: rgba(240, 178, 50, 0.35);
+  --star: #e5a93b;
+  --star-bg: rgba(229, 169, 59, 0.12);
+  --star-border: rgba(229, 169, 59, 0.35);
 
-  --scroll-track: #141518;
-  --scroll-thumb: #32363f;
-  --scroll-thumb-hover: #464c58;
-  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.34);
-  --backdrop: rgba(0, 0, 0, 0.56);
+  --scroll-track: #171615;
+  --scroll-thumb: #383632;
+  --scroll-thumb-hover: #4d4a44;
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.48);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --backdrop: rgba(10, 10, 9, 0.6);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", sans-serif;
   --font-mono: "Cascadia Mono", "Fira Code", "Sarasa Mono SC", ui-monospace, monospace;

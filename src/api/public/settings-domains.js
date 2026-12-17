@@ -113,7 +113,7 @@ export function domainCard(domain, shortName, keys) {
   if (keys.length === 0) {
     const warn = document.createElement("span");
     warn.className = "status-tag is-warn";
-    warn.textContent = "未配 DKIM";
+    warn.textContent = "无 DKIM";
     titleWrap.append(warn);
   }
 
