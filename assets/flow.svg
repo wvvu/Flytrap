@@ -1,78 +1,111 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 260" width="880" height="260">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#666666" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    </marker>
-    <marker id="arr-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#4c9aff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    </marker>
-  </defs>
-
+  <!-- 配色对齐 GitHub Primer：默认浅色，prefers-color-scheme: dark 时切换深色 -->
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; }
     .mono { font-family: "Cascadia Mono", "Fira Code", ui-monospace, monospace; }
+
+    .canvas { fill: #f6f8fa; stroke: #d0d7de; }
+    .card   { fill: #ffffff; stroke: #d0d7de; }
+    .inner  { fill: #f6f8fa; stroke: #d8dee4; }
+    .label  { fill: #656d76; }
+    .title  { fill: #1f2328; }
+    .sub    { fill: #656d76; }
+    .ititle { fill: #31373d; }
+    .isub   { fill: #6e7781; }
+    .line   { stroke: #8c959f; fill: none; }
+    .accent { stroke: #164eb5; fill: none; }
+    .dot    { fill: #164eb5; }
+    .abox   { fill: #e6eefb; stroke: #8fb1eb; }
+    .atext  { fill: #103272; }
+
+    @media (prefers-color-scheme: dark) {
+      .canvas { fill: #161b22; stroke: #30363d; }
+      .card   { fill: #0d1117; stroke: #30363d; }
+      .inner  { fill: #161b22; stroke: #262c36; }
+      .label  { fill: #7d8590; }
+      .title  { fill: #e6edf3; }
+      .sub    { fill: #8b949e; }
+      .ititle { fill: #c9d1d9; }
+      .isub   { fill: #7d8590; }
+      .line   { stroke: #6e7681; }
+      .accent { stroke: #3b7be8; }
+      .dot    { fill: #3b7be8; }
+      .abox   { fill: #101b30; stroke: #244b8f; }
+      .atext  { fill: #c6dcff; }
+    }
   </style>
 
-  <!-- Canvas -->
-  <rect x="0.5" y="0.5" width="879" height="259" rx="14" fill="#111111" stroke="#2a2a2a"/>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="line" d="M 1 1.5 L 8.5 5 L 1 8.5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arr-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="accent" d="M 1 1.5 L 8.5 5 L 1 8.5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
 
-  <!-- Subtle column labels -->
-  <text x="34" y="34" fill="#666666" font-size="11" font-weight="600" letter-spacing="0.06em">INGEST</text>
-  <text x="234" y="34" fill="#666666" font-size="11" font-weight="600" letter-spacing="0.06em">STORAGE</text>
-  <text x="454" y="34" fill="#666666" font-size="11" font-weight="600" letter-spacing="0.06em">WORKER PIPELINE</text>
-  <text x="692" y="34" fill="#666666" font-size="11" font-weight="600" letter-spacing="0.06em">DELIVERY</text>
+  <!-- Canvas -->
+  <rect class="canvas" x="0.5" y="0.5" width="879" height="259" rx="14"/>
+
+  <!-- Column labels -->
+  <g class="label" font-size="11" font-weight="600" letter-spacing="0.06em">
+    <text x="34" y="34">INGEST</text>
+    <text x="234" y="34">STORAGE</text>
+    <text x="454" y="34">WORKER PIPELINE</text>
+    <text x="692" y="34">DELIVERY</text>
+  </g>
 
   <!-- Col 1: Ingest -->
-  <rect x="32" y="54" width="154" height="72" rx="10" fill="#1b1b1b" stroke="#2c2c2c"/>
-  <text x="48" y="81" fill="#efefef" font-size="13.5" font-weight="600">SMTP 入站</text>
-  <text x="48" y="102" fill="#8c8c8c" font-size="11.5" class="mono">:2525 · Catch-all</text>
+  <rect class="card" x="32" y="54" width="154" height="72" rx="10"/>
+  <text class="title" x="48" y="81" font-size="13.5" font-weight="600">SMTP 入站</text>
+  <text class="sub mono" x="48" y="102" font-size="11.5">:2525 · Catch-all</text>
 
-  <rect x="32" y="146" width="154" height="72" rx="10" fill="#1b1b1b" stroke="#2c2c2c"/>
-  <text x="48" y="173" fill="#efefef" font-size="13.5" font-weight="600">短信接入</text>
-  <text x="48" y="194" fill="#8c8c8c" font-size="11.5" class="mono">/v1/ingest/sms</text>
+  <rect class="card" x="32" y="146" width="154" height="72" rx="10"/>
+  <text class="title" x="48" y="173" font-size="13.5" font-weight="600">短信接入</text>
+  <text class="sub mono" x="48" y="194" font-size="11.5">/v1/ingest/sms</text>
 
   <!-- Arrows: Col 1 -> Col 2 -->
-  <path d="M 186 90 L 210 90 L 210 116 L 230 116" fill="none" stroke="#666666" stroke-width="1.5" marker-end="url(#arr)"/>
-  <path d="M 186 182 L 210 182 L 210 156 L 230 156" fill="none" stroke="#666666" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path class="line" d="M 186 90 L 210 90 L 210 116 L 230 116" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path class="line" d="M 186 182 L 210 182 L 210 156 L 230 156" stroke-width="1.5" marker-end="url(#arr)"/>
 
   <!-- Col 2: Storage -->
-  <rect x="234" y="54" width="174" height="164" rx="10" fill="#181818" stroke="#303030"/>
-  <text x="252" y="82" fill="#efefef" font-size="13.5" font-weight="600">原文与索引分离</text>
-  <rect x="250" y="98" width="142" height="44" rx="7" fill="#111111" stroke="#282828"/>
-  <text x="262" y="117" fill="#d4d4d4" font-size="12" font-weight="500">原始 EML 压缩落盘</text>
-  <text x="262" y="133" fill="#787878" font-size="11" class="mono">zstd / gzip · 不丢信</text>
-  <rect x="250" y="154" width="142" height="46" rx="7" fill="#111111" stroke="#282828"/>
-  <text x="262" y="174" fill="#d4d4d4" font-size="12" font-weight="500">SQLite 索引与队列</text>
-  <text x="262" y="190" fill="#787878" font-size="11" class="mono">读时路由 · 可全量重建</text>
+  <rect class="card" x="234" y="54" width="174" height="164" rx="10"/>
+  <text class="title" x="252" y="82" font-size="13.5" font-weight="600">原文与索引分离</text>
+  <rect class="inner" x="250" y="98" width="142" height="44" rx="7"/>
+  <text class="ititle" x="262" y="117" font-size="12" font-weight="500">原始 EML 压缩落盘</text>
+  <text class="isub mono" x="262" y="133" font-size="11">zstd / gzip · 不丢信</text>
+  <rect class="inner" x="250" y="154" width="142" height="46" rx="7"/>
+  <text class="ititle" x="262" y="174" font-size="12" font-weight="500">SQLite 索引与队列</text>
+  <text class="isub mono" x="262" y="190" font-size="11">读时路由 · 可全量重建</text>
 
   <!-- Arrow: Col 2 -> Col 3 -->
-  <path d="M 408 136 L 448 136" fill="none" stroke="#666666" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path class="line" d="M 408 136 L 448 136" stroke-width="1.5" marker-end="url(#arr)"/>
 
   <!-- Col 3: Worker -->
-  <rect x="454" y="54" width="192" height="164" rx="10" fill="#181818" stroke="#303030"/>
-  <text x="472" y="82" fill="#efefef" font-size="13.5" font-weight="600">异步处理流水线</text>
+  <rect class="card" x="454" y="54" width="192" height="164" rx="10"/>
+  <text class="title" x="472" y="82" font-size="13.5" font-weight="600">异步处理流水线</text>
   <g font-size="11.5">
-    <rect x="470" y="96" width="160" height="28" rx="6" fill="#111111" stroke="#262626"/>
-    <text x="482" y="114" fill="#b8b8b8">SPF / DKIM / DMARC 校验</text>
+    <rect class="inner" x="470" y="96" width="160" height="28" rx="6"/>
+    <text class="ititle" x="482" y="114">SPF / DKIM / DMARC 校验</text>
 
-    <rect x="470" y="132" width="160" height="28" rx="6" fill="#111111" stroke="#262626"/>
-    <text x="482" y="150" fill="#b8b8b8">MIME 拆信 · 验证码提取</text>
+    <rect class="inner" x="470" y="132" width="160" height="28" rx="6"/>
+    <text class="ititle" x="482" y="150">MIME 拆信 · 验证码提取</text>
 
-    <rect x="470" y="168" width="160" height="32" rx="6" fill="#131b26" stroke="#2a4569"/>
-    <circle cx="484" cy="184" r="3.5" fill="#4c9aff"/>
-    <text x="495" y="188" fill="#e6f0ff" font-weight="500">多通道 AI 分拣与降级</text>
+    <rect class="abox" x="470" y="168" width="160" height="32" rx="6"/>
+    <circle class="dot" cx="484" cy="184" r="3.5"/>
+    <text class="atext" x="495" y="188" font-weight="500">多通道 AI 分拣与降级</text>
   </g>
 
   <!-- Arrows: Col 3 -> Col 4 -->
-  <path d="M 646 116 L 668 116 L 668 90 L 686 90" fill="none" stroke="#666666" stroke-width="1.5" marker-end="url(#arr)"/>
-  <path d="M 646 164 L 668 164 L 668 182 L 686 182" fill="none" stroke="#4c9aff" stroke-width="1.5" marker-end="url(#arr-accent)"/>
+  <path class="line" d="M 646 116 L 668 116 L 668 90 L 686 90" stroke-width="1.5" marker-end="url(#arr)"/>
+  <path class="accent" d="M 646 164 L 668 164 L 668 182 L 686 182" stroke-width="1.5" marker-end="url(#arr-accent)"/>
 
   <!-- Col 4: Delivery -->
-  <rect x="692" y="54" width="156" height="72" rx="10" fill="#1b1b1b" stroke="#2c2c2c"/>
-  <text x="708" y="81" fill="#efefef" font-size="13.5" font-weight="600">Web 面板与发信</text>
-  <text x="708" y="102" fill="#8c8c8c" font-size="11.5">沙箱阅读 · 直连 MX</text>
+  <rect class="card" x="692" y="54" width="156" height="72" rx="10"/>
+  <text class="title" x="708" y="81" font-size="13.5" font-weight="600">Web 面板与发信</text>
+  <text class="sub" x="708" y="102" font-size="11.5">沙箱阅读 · 直连 MX</text>
 
-  <rect x="692" y="146" width="156" height="72" rx="10" fill="#1b1b1b" stroke="#2c2c2c"/>
-  <text x="708" y="173" fill="#efefef" font-size="13.5" font-weight="600">实时推送提醒</text>
-  <text x="708" y="194" fill="#8c8c8c" font-size="11.5">Telegram · Bark · Hook</text>
+  <rect class="card" x="692" y="146" width="156" height="72" rx="10"/>
+  <text class="title" x="708" y="173" font-size="13.5" font-weight="600">实时推送提醒</text>
+  <text class="sub" x="708" y="194" font-size="11.5">Telegram · Bark · Hook</text>
 </svg>
