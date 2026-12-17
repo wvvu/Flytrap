@@ -102,16 +102,11 @@ export function renderSettingsNav() {
   for (const sec of sections) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "mail-item";
+    button.className = "settings-nav-btn";
     button.dataset.section = sec.id;
+    button.title = sec.hint || sec.label;
     if (sec.id === state.currentSettingsSection) button.classList.add("selected");
-    const title = document.createElement("span");
-    title.className = "item-from";
-    title.textContent = sec.label;
-    const sub = document.createElement("span");
-    sub.className = "item-subject";
-    sub.textContent = sec.hint;
-    button.append(title, sub);
+    button.textContent = sec.label;
     button.addEventListener("click", () => showSettingsSection(sec.id));
     listEl.append(button);
   }
@@ -119,18 +114,11 @@ export function renderSettingsNav() {
 
 function paintSettingsRail() {
   if (state.currentView !== "settings") return;
-  const onUsers = state.isAdmin && state.currentSettingsSection === "users";
   navUsersBtn?.classList.toggle("active", false);
   navSettingsBtn?.classList.toggle("active", true);
   setViewTitle("settings");
   const heading = document.querySelector("#settings-stream-heading");
-  const subtitle = document.querySelector("#settings-subtitle");
   if (heading) heading.textContent = "设置";
-  if (subtitle) {
-    subtitle.textContent = onUsers
-      ? "开通账号，分配邮箱。"
-      : "列表的添加、移除和排序会直接保存。";
-  }
 }
 
 export function showSettingsSection(id, options = {}) {
@@ -147,7 +135,7 @@ export function showSettingsSection(id, options = {}) {
     if (createCard) createCard.hidden = true;
     if (detailWrap) detailWrap.hidden = true;
   }
-  for (const button of listEl.querySelectorAll(".mail-item")) {
+  for (const button of listEl.querySelectorAll(".settings-nav-btn")) {
     button.classList.toggle("selected", button.dataset.section === nextId);
   }
   paintSettingsRail();

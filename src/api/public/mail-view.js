@@ -219,9 +219,13 @@ export function createMailListItem(item) {
   const fromWrap = document.createElement("div");
   fromWrap.className = "item-from-wrap";
 
+  const dotSlot = document.createElement("span");
+  dotSlot.className = "unread-slot";
+
   const dot = document.createElement("span");
   dot.className = "unread-dot";
   dot.hidden = Boolean(item.read);
+  dotSlot.append(dot);
 
   const from = document.createElement("span");
   from.className = "item-from";
@@ -229,7 +233,7 @@ export function createMailListItem(item) {
   from.textContent = rawFrom ? formatFrom(rawFrom) : "没有发件人";
   if (rawFrom) from.title = rawFrom;
 
-  fromWrap.append(dot, from);
+  fromWrap.append(dotSlot, from);
 
   const time = document.createElement("span");
   time.className = "item-time";
@@ -794,22 +798,23 @@ export function renderSandboxHtml(html) {
   const unstyled = !mailBringsItsOwnCanvas(body);
   const imgSrc = shown ? "http: https: data: cid:" : "data: cid:";
   const isDark = document.documentElement.getAttribute("data-theme") !== "light";
-  const pageBg = isDark ? "#121216" : "#ffffff";
-  const textColor = isDark ? "#e4e4e7" : "#111827";
-  const linkColor = isDark ? "#93c5fd" : "#0b57d0";
-  const trackBg = unstyled ? pageBg : isDark ? "#18181b" : "#f8fafd";
-  const thumbBg = isDark ? "#3f3f46" : "#cbd5e1";
-  const thumbHover = isDark ? "#52525b" : "#94a3b8";
+  const pageBg = isDark ? "#141518" : "#ffffff";
+  const textColor = isDark ? "#eceef2" : "#111827";
+  const linkColor = isDark ? "#679ff9" : "#1d5fd6";
+  const trackBg = unstyled ? pageBg : isDark ? "#181a1e" : "#f7f9fc";
+  const thumbBg = isDark ? "#32363f" : "#cbd5e1";
+  const thumbHover = isDark ? "#464c58" : "#94a3b8";
   const canvasCss = unstyled
     ? `html,body{background:${pageBg};color:${textColor};}a{color:${linkColor};}`
     : `html{background:${pageBg};}`;
-  const scrollbarCss = `:root{color-scheme:${isDark ? "dark" : "light"};}*{scrollbar-width:thin;scrollbar-color:${thumbBg} ${trackBg};}::-webkit-scrollbar{width:10px;height:10px;}::-webkit-scrollbar-track{background:${trackBg};}::-webkit-scrollbar-thumb{background:${thumbBg};border-radius:5px;border:2px solid ${trackBg};}::-webkit-scrollbar-thumb:hover{background:${thumbHover};}::-webkit-scrollbar-corner{background:${trackBg};}::-webkit-resizer{background:transparent;}`;
+  const scrollbarCss = `:root{color-scheme:${isDark ? "dark" : "light"};}*{scrollbar-width:thin;scrollbar-color:${thumbBg} ${trackBg};}::-webkit-scrollbar{width:9px;height:9px;}::-webkit-scrollbar-track{background:${trackBg};}::-webkit-scrollbar-thumb{background:${thumbBg};border-radius:5px;border:2px solid ${trackBg};}::-webkit-scrollbar-thumb:hover{background:${thumbHover};}::-webkit-scrollbar-corner{background:${trackBg};}::-webkit-resizer{background:transparent;}`;
   const linked = openMailLinks(body);
   const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; img-src ${imgSrc}; font-src data:;">`;
   const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">${csp}<style>${scrollbarCss}html,body{margin:0;}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;line-height:1.62;padding:18px;word-break:break-word;}${canvasCss}img{max-width:100%;height:auto;}</style></head><body>${linked}</body></html>`;
   mailSandbox.setAttribute("srcdoc", doc);
   const hint = document.querySelector("#preview-guard");
   if (hint) {
+    hint.hidden = remoteCount === 0;
     hint.textContent = shown
       ? "共 " + remoteCount + " 处外链资源已加载"
       : "共 " + remoteCount + " 处外链资源未加载";

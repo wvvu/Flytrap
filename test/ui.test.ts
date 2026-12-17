@@ -81,9 +81,11 @@ test("the panel is static and the mail API stays behind the session", async () =
       panelJs += "\n" + res.body;
     }
 
-    const style = await app.inject({ method: "GET", url: "/app.css" });
-    assert.equal(style.statusCode, 200);
-    assert.match(style.headers["content-type"] ?? "", /text\/css/);
+    for (const css of ["tokens.css", "app.css", "shell.css", "mail.css", "settings.css"]) {
+      const style = await app.inject({ method: "GET", url: "/" + css });
+      assert.equal(style.statusCode, 200, css);
+      assert.match(style.headers["content-type"] ?? "", /text\/css/, css);
+    }
 
     const boot = await app.inject({ method: "GET", url: "/boot.js" });
     assert.equal(boot.statusCode, 200);

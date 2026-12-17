@@ -86,6 +86,6 @@ export const state = {
   usersList: [],
   usersQuery: "",
   selectedUserId: "",
-  creatingUser: true,
+  creatingUser: false,
   lastCreatedCredentials: "",
 };

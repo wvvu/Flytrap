@@ -3,7 +3,6 @@ import { state } from "./state.js";
 import {
   accountHubBtn,
   accountModal,
-  accountModalCloseBtn,
   adminScopeSelect,
   appEl,
   backListBtn,
@@ -20,6 +19,8 @@ import {
   confirmModal,
   composeSheet,
   detailModelVerdict,
+  detailMoreBtn,
+  detailMoreMenu,
   detailVerdictSelect,
   dlqRefreshBtn,
   domainFilterSelect,
@@ -41,6 +42,7 @@ import {
   navUsersBtn,
   newUserBtn,
   noticeEl,
+  openShortcutsBtn,
   promoBtn,
   btnStarDetail,
   starredFilterBtn,
@@ -50,6 +52,8 @@ import {
   refreshBtn,
   resetModal,
   retryAllBtn,
+  shortcutsCloseBtn,
+  shortcutsModal,
   spamReadAllBtn,
   spamRefreshBtn,
   themeBtn,
@@ -68,6 +72,7 @@ import {
   setMobilePane,
   toast,
   toggleAccountModal,
+  toggleShortcutsModal,
 } from "./ui.js";
 import { debounce, hashMailId } from "./util.js";
 import { initTheme, revealApp, setPromoMode, setStarredMode, switchNav, toggleTheme } from "./shell.js";
@@ -129,12 +134,13 @@ import {
   syncPromptSave,
 } from "./settings-view.js";
 import {
+  closeCreateUserCard,
   copyCreatedCredentials,
   fillCreateRandomPassword,
   loadUsersPage,
-  openCreateUserCard,
   renderUsersStream,
   submitCreateUser,
+  toggleCreateUserCard,
 } from "./users-view.js";
 import {
   cancelReplyLink,
@@ -165,18 +171,57 @@ logoutBtn?.addEventListener("click", () => {
   toggleAccountModal(false);
   void signOut();
 });
-themeBtn.addEventListener("click", () => toggleTheme());
-accountHubBtn?.addEventListener("click", () => {
+themeBtn?.addEventListener("click", () => {
+  toggleTheme();
+  toggleAccountModal(false);
+});
+accountHubBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeDetailMoreMenu();
   const opened = toggleAccountModal();
   if (opened && state.isAdmin) void updateDlqBadge();
 });
-accountModalCloseBtn?.addEventListener("click", () => toggleAccountModal(false));
-accountModal?.addEventListener("click", (e) => {
-  if (e.target === accountModal) toggleAccountModal(false);
+openShortcutsBtn?.addEventListener("click", () => {
+  toggleAccountModal(false);
+  toggleShortcutsModal(true);
+});
+shortcutsCloseBtn?.addEventListener("click", () => toggleShortcutsModal(false));
+shortcutsModal?.addEventListener("click", (e) => {
+  if (e.target === shortcutsModal) toggleShortcutsModal(false);
 });
 hubGotoDlqBtn?.addEventListener("click", () => {
   toggleAccountModal(false);
   void switchNav("dlq");
+});
+
+function closeDetailMoreMenu() {
+  if (detailMoreMenu) detailMoreMenu.hidden = true;
+  if (detailMoreBtn) detailMoreBtn.setAttribute("aria-expanded", "false");
+}
+
+detailMoreBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleAccountModal(false);
+  if (!detailMoreMenu) return;
+  const next = detailMoreMenu.hidden;
+  detailMoreMenu.hidden = !next;
+  detailMoreBtn.setAttribute("aria-expanded", next ? "true" : "false");
+});
+
+detailMoreMenu?.addEventListener("click", () => closeDetailMoreMenu());
+
+document.addEventListener("click", (e) => {
+  const target = e.target;
+  if (accountModal && !accountModal.hidden && target instanceof Node) {
+    if (!accountModal.contains(target) && !accountHubBtn?.contains(target)) {
+      toggleAccountModal(false);
+    }
+  }
+  if (detailMoreMenu && !detailMoreMenu.hidden && target instanceof Node) {
+    if (!detailMoreMenu.contains(target) && !detailMoreBtn?.contains(target)) {
+      closeDetailMoreMenu();
+    }
+  }
 });
 
 navInboxBtn?.addEventListener("click", () => void switchNav("inbox"));
@@ -244,7 +289,8 @@ document.querySelector("#btn-back-dlq")?.addEventListener("click", () => setMobi
 document.querySelector("#btn-back-settings")?.addEventListener("click", () => setMobilePane("list"));
 
 // 成员管理页事件
-newUserBtn?.addEventListener("click", () => openCreateUserCard());
+newUserBtn?.addEventListener("click", () => toggleCreateUserCard());
+document.querySelector("#btn-uc-cancel")?.addEventListener("click", () => closeCreateUserCard());
 usersRefreshBtn?.addEventListener("click", () => void loadUsersPage());
 document.querySelector("#users-search-form")?.addEventListener("submit", (e) => e.preventDefault());
 usersQueryInput?.addEventListener("input", () => {
@@ -559,9 +605,19 @@ function handleEscapeInSearch(target) {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (confirmModal && !confirmModal.hidden) return;
+    if (shortcutsModal && !shortcutsModal.hidden) {
+      e.preventDefault();
+      toggleShortcutsModal(false);
+      return;
+    }
     if (accountModal && !accountModal.hidden) {
       e.preventDefault();
       toggleAccountModal(false);
+      return;
+    }
+    if (detailMoreMenu && !detailMoreMenu.hidden) {
+      e.preventDefault();
+      closeDetailMoreMenu();
       return;
     }
     if (resetModal && !resetModal.hidden) {
@@ -591,10 +647,12 @@ window.addEventListener("keydown", (e) => {
 
   if (e.key === "?") {
     e.preventDefault();
-    const opened = toggleAccountModal();
-    if (opened && state.isAdmin) void updateDlqBadge();
+    toggleAccountModal(false);
+    closeDetailMoreMenu();
+    toggleShortcutsModal();
     return;
   }
+  if (shortcutsModal && !shortcutsModal.hidden) return;
   if (accountModal && !accountModal.hidden) return;
 
   if (e.key === "/") {

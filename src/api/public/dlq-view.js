@@ -99,7 +99,7 @@ export function createFailureListItem(key, jobs) {
   const first = jobs[0] || {};
   const card = document.createElement("button");
   card.type = "button";
-  card.className = "mail-item";
+  card.className = "mail-item no-gutter";
   card.dataset.failureKey = key;
   if (key === state.selectedFailureKey) card.classList.add("selected");
   const line1 = document.createElement("div");

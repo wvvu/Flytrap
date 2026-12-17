@@ -26,6 +26,7 @@ import {
   navUsersBtn,
   promoUnreadBadge,
   readAllBtn,
+  shortcutsModal,
   spamReadAllBtn,
   streamTitle,
   toastEl,
@@ -84,9 +85,8 @@ export function syncReadAllButtons() {
 
 export function applyRoleUI() {
   if (navUsersBtn) navUsersBtn.hidden = !state.isAdmin;
-  if (hubDlqSection) hubDlqSection.hidden = !state.isAdmin;
   const isOwner = state.sessionUserId === "owner";
-  const roleLabel = isOwner ? "主管理员" : state.isAdmin ? "协同管理员" : "成员";
+  const roleLabel = isOwner ? "主管理员" : state.isAdmin ? "协同管理员" : "";
   const name = state.displayName || state.sessionUser || "admin";
   const initial = (Array.from(name.trim())[0] || "A").toUpperCase();
   if (accountAvatarChar) accountAvatarChar.textContent = initial;
@@ -95,7 +95,10 @@ export function applyRoleUI() {
     accountHubBtn.dataset.role = isOwner ? "owner" : state.sessionRole;
   }
   if (hubUserName) hubUserName.textContent = name;
-  if (hubUserRole) hubUserRole.textContent = roleLabel;
+  if (hubUserRole) {
+    hubUserRole.textContent = roleLabel;
+    hubUserRole.hidden = !roleLabel;
+  }
   if (hubUserSub) {
     const parts = [];
     if (state.sessionUser && state.displayName && state.displayName !== state.sessionUser) {
@@ -110,7 +113,7 @@ export function applyRoleUI() {
     hubUserSub.hidden = parts.length === 0;
   }
   if (logoutBtn) {
-    logoutBtn.title = state.sessionUser ? `退出 (${state.sessionUser} · ${roleLabel})` : "退出";
+    logoutBtn.title = state.sessionUser ? `退出 (${state.sessionUser})` : "退出";
   }
   const versionText = state.appVersion ? `v${state.appVersion}` : "";
   const verEl = document.querySelector("#settings-version");
@@ -124,6 +127,7 @@ export function syncAccountHubDlq(summary) {
   const stopped = (counts.dead || 0) + (counts.failed || 0);
   const retrying = counts.retrying || 0;
   const showAlert = state.isAdmin && stopped > 0;
+  const showNotice = state.isAdmin && (stopped > 0 || retrying > 0);
   if (badgeDlq) {
     badgeDlq.hidden = !showAlert;
     if (showAlert) badgeDlq.textContent = stopped > 99 ? "99+" : String(stopped);
@@ -131,27 +135,20 @@ export function syncAccountHubDlq(summary) {
   if (accountHubBtn) {
     accountHubBtn.classList.toggle("has-alert", showAlert);
     accountHubBtn.title = showAlert
-      ? `账户与快捷面板（${stopped} 项处理失败待查看）`
-      : "账户与快捷面板 (?)";
+      ? `账户与偏好（${stopped} 项处理失败待查看）`
+      : "账户与偏好";
   }
-  if (hubDlqSection) hubDlqSection.classList.toggle("is-alert", showAlert);
+  if (hubDlqSection) hubDlqSection.hidden = !showNotice;
   if (hubDlqDot) hubDlqDot.classList.toggle("is-alert", showAlert);
   if (hubDlqTitle) {
-    hubDlqTitle.textContent = showAlert ? `${stopped} 项处理失败待处理` : "处理失败通知";
+    hubDlqTitle.textContent = showAlert ? `${stopped} 项处理失败` : `${retrying} 项等待重试`;
   }
   if (hubDlqDesc) {
-    if (showAlert) {
-      hubDlqDesc.textContent = retrying > 0
-        ? `另有 ${retrying} 步等待自动重试，可前往查看详情`
-        : "后台任务已停止，可前往失败队列重试或放过";
-    } else if (retrying > 0) {
-      hubDlqDesc.textContent = `当前无停住任务，${retrying} 步正在等待重试`;
-    } else {
-      hubDlqDesc.textContent = "当前无停住任务";
-    }
-  }
-  if (hubGotoDlqBtn) {
-    hubGotoDlqBtn.classList.toggle("btn-alert-jump", showAlert);
+    hubDlqDesc.textContent = showAlert
+      ? retrying > 0
+        ? `另有 ${retrying} 步等待自动重试`
+        : "后台任务已停止，可前往重试或放过"
+      : "正在等待自动重试";
   }
 }
 
@@ -197,6 +194,14 @@ export function toggleAccountModal(force) {
   if (!accountModal) return false;
   const next = typeof force === "boolean" ? force : accountModal.hidden;
   accountModal.hidden = !next;
+  accountHubBtn?.classList.toggle("active", next);
+  return next;
+}
+
+export function toggleShortcutsModal(force) {
+  if (!shortcutsModal) return false;
+  const next = typeof force === "boolean" ? force : shortcutsModal.hidden;
+  shortcutsModal.hidden = !next;
   return next;
 }
 

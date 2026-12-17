@@ -445,9 +445,11 @@ function renderComposeQuotaHint() {
   const quotaHint = document.querySelector("#send-quota-hint");
   if (!quotaHint) return;
   if (!state.isAdmin && state.quotaSendPerDay != null) {
-    quotaHint.textContent = `今日发信额度 ${state.sentToday}/${state.quotaSendPerDay}。草稿自动暂存在当前浏览器，发出后清除。`;
+    quotaHint.hidden = false;
+    quotaHint.textContent = `今日发信额度 ${state.sentToday}/${state.quotaSendPerDay}`;
   } else {
-    quotaHint.textContent = "先存原文，再排队发出。输入内容自动暂存在当前浏览器，发出后清除。";
+    quotaHint.hidden = true;
+    quotaHint.textContent = "";
   }
 }
 
@@ -570,7 +572,7 @@ export function refreshSendNote() {
     note.textContent = "该地址不在当前账号的发信授权范围内。";
     if (badge) {
       badge.hidden = false;
-      badge.className = "from-status-chip";
+      badge.className = "from-status-chip is-danger";
       badge.textContent = "未授权";
     }
     return;
@@ -580,14 +582,15 @@ export function refreshSendNote() {
   const hasDkim = state.dkimDomains.includes(domain);
 
   if (badge) {
-    badge.hidden = false;
     if (hasDkim) {
-      badge.className = "from-status-chip signed";
-      badge.textContent = "DKIM 已配";
+      badge.hidden = true;
+      badge.textContent = "";
     } else if (knownDomain) {
+      badge.hidden = false;
       badge.className = "from-status-chip";
-      badge.textContent = "无 DKIM";
+      badge.textContent = "未配 DKIM";
     } else {
+      badge.hidden = false;
       badge.className = "from-status-chip";
       badge.textContent = "外部域名";
     }
@@ -723,7 +726,7 @@ export function sentMatches(item, needle, domain = "") {
 
 export function createSentListItem(item) {
   const card = document.createElement("div");
-  card.className = "mail-item";
+  card.className = "mail-item no-gutter";
   card.dataset.id = item.id;
   if (item.id === state.readingSentId) card.classList.add("selected");
 
@@ -749,14 +752,16 @@ export function createSentListItem(item) {
   const badges = document.createElement("div");
   badges.className = "item-badges";
 
-  const statusTag = document.createElement("span");
-  statusTag.className = "verdict-tag sent-status-tag";
-  statusTag.dataset.status = item.status || "queued";
-  statusTag.textContent = outboxStatus(item);
-  const bits = [outboxStatus(item), item.dkim === "signed" ? "已签名" : "未签名"];
-  if (item.error && item.status !== "sent") bits.push(item.error);
-  statusTag.title = bits.join(" · ");
-  badges.append(statusTag);
+  if (item.status !== "sent") {
+    const statusTag = document.createElement("span");
+    statusTag.className = "verdict-tag sent-status-tag";
+    statusTag.dataset.status = item.status || "queued";
+    statusTag.textContent = outboxStatus(item);
+    const bits = [outboxStatus(item), item.dkim === "signed" ? "已签名" : "未签名"];
+    if (item.error) bits.push(item.error);
+    statusTag.title = bits.join(" · ");
+    badges.append(statusTag);
+  }
 
   if (item.status === "error") {
     const retry = document.createElement("button");
@@ -770,6 +775,7 @@ export function createSentListItem(item) {
     badges.append(retry);
   }
 
+  badges.hidden = badges.childElementCount === 0;
   line2.append(subject, badges);
   card.append(line1, line2);
   card.addEventListener("click", () => void selectSentFromList(item.id));

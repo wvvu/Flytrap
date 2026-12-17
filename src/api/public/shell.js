@@ -44,23 +44,35 @@ import { syncAdminScopeOptions } from "./users-view.js";
 import { loadSendPage, renderFromSuggestions } from "./send-view.js";
 import { hashMailId } from "./util.js";
 
-export function initTheme() {
+function resolveInitialTheme() {
   const legacy = localStorage.getItem("flytrap_theme");
-  const saved = localStorage.getItem("mail_theme") || legacy || "dark";
+  const saved = localStorage.getItem("mail_theme") || legacy;
   if (legacy) {
-    localStorage.setItem("mail_theme", saved);
+    if (saved === "light" || saved === "dark") localStorage.setItem("mail_theme", saved);
     localStorage.removeItem("flytrap_theme");
   }
-  document.documentElement.setAttribute("data-theme", saved);
-  setGlyph(themeIcon, saved === "dark" ? "sun" : "moon");
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+function paintThemeControls(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#111214");
+  setGlyph(themeIcon, theme === "dark" ? "sun" : "moon");
+  const themeLabel = document.querySelector("#theme-label");
+  if (themeLabel) themeLabel.textContent = theme === "dark" ? "切换浅色" : "切换深色";
+}
+
+export function initTheme() {
+  paintThemeControls(resolveInitialTheme());
 }
 
 export function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme") || "dark";
   const next = cur === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
   localStorage.setItem("mail_theme", next);
-  setGlyph(themeIcon, next === "dark" ? "sun" : "moon");
+  paintThemeControls(next);
   if (state.currentMailHtml || state.selectedMailId) {
     renderSandboxHtml(state.currentMailHtml);
   }
@@ -200,7 +212,10 @@ export async function switchNav(view) {
   }
   state.currentView = view;
   setViewTitle(view);
-  if (appEl) delete appEl.dataset.layout;
+  if (appEl) {
+    delete appEl.dataset.layout;
+    appEl.dataset.view = view;
+  }
 
   const navBtns = [navInboxBtn, navSendBtn, navSpamBtn, navTrashBtn, navUsersBtn, navSettingsBtn, accountHubBtn];
   navBtns.forEach((b) => b?.classList.remove("active"));

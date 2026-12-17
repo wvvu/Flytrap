@@ -3,12 +3,16 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#09090b">
+    <meta name="theme-color" content="#111214">
     <title>登录</title>
     <script src="/boot.js"></script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="stylesheet" href="/tokens.css">
     <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/shell.css">
+    <link rel="stylesheet" href="/mail.css">
+    <link rel="stylesheet" href="/settings.css">
     <link rel="modulepreload" href="/app.js">
     <link rel="modulepreload" href="/constants.js">
     <link rel="modulepreload" href="/state.js">
@@ -47,6 +51,9 @@
         <symbol id="i-keyboard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M8 15h8"/></g></symbol>
         <symbol id="i-star" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></g></symbol>
         <symbol id="i-star-fill" viewBox="0 0 24 24"><polygon fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+        <symbol id="i-reply" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></g></symbol>
+        <symbol id="i-mail-unread" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/><circle cx="19" cy="5" r="2.5" fill="currentColor" stroke="none"/></g></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></g></symbol>
       </defs>
     </svg>
 
@@ -66,17 +73,15 @@
         <button type="button" id="btn-forgot" class="login-forgot">忘记密码</button>
         <p id="login-error" class="error-text" role="alert"></p>
       </form>
-    </div>
 
-    <div id="reset-modal" class="modal" hidden>
-      <div class="modal-card reset-card" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+      <div id="reset-modal" class="reset-panel" hidden>
         <div class="reset-head">
-          <h2 id="reset-title">密码重置</h2>
-          <button type="button" id="btn-reset-close" class="reset-close" aria-label="关闭">×</button>
+          <span id="reset-title" class="reset-eyebrow">密码重置</span>
+          <button type="button" id="btn-reset-close" class="reset-close" aria-label="返回登录">×</button>
         </div>
         <div id="reset-code-step" class="reset-step">
-          <h3>请查看电子邮件</h3>
-          <p class="reset-note">如果存在匹配账号或密保邮箱，验证码会发往该地址。输入 6 位验证码后设置新密码。</p>
+          <h2>输入验证码</h2>
+          <p class="reset-note">若账号或密保邮箱匹配，6 位验证码已发往该地址。</p>
           <div id="reset-digits" class="reset-digits">
             <input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="验证码第 1 位">
             <input inputmode="numeric" maxlength="1" autocomplete="off" aria-label="验证码第 2 位">
@@ -88,17 +93,17 @@
           <button type="button" id="btn-reset-continue" class="btn-primary">继续</button>
           <div class="reset-actions">
             <button type="button" id="btn-reset-resend" disabled>重新发送验证码</button>
-            <button type="button" id="btn-reset-other">使用不同的电子邮件地址</button>
+            <button type="button" id="btn-reset-other">更换邮箱</button>
           </div>
         </div>
         <div id="reset-password-step" class="reset-step" hidden>
-          <h3>设置新密码</h3>
-          <p class="reset-note">至少 8 位。</p>
+          <h2>设置新密码</h2>
+          <p class="reset-note">长度不少于 8 位。</p>
           <div class="reset-fields">
             <input id="reset-next" type="password" placeholder="新密码" maxlength="200" autocomplete="new-password">
-            <input id="reset-again" type="password" placeholder="再输一次" maxlength="200" autocomplete="new-password">
+            <input id="reset-again" type="password" placeholder="确认新密码" maxlength="200" autocomplete="new-password">
           </div>
-          <button type="button" id="btn-reset-save" class="btn-primary">继续</button>
+          <button type="button" id="btn-reset-save" class="btn-primary">保存新密码</button>
         </div>
         <p id="reset-error" class="error-text" role="alert"></p>
       </div>
@@ -134,11 +139,8 @@
           <button type="button" class="rail-btn-sm" id="nav-settings" title="设置">
             <span class="icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
           </button>
-          <button type="button" class="rail-btn-sm" id="btn-theme" title="切换深浅色">
-            <span class="icon" id="theme-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"></use></svg></span>
-          </button>
           <div class="rail-divider" aria-hidden="true"></div>
-          <button type="button" class="rail-avatar-btn" id="btn-account-hub" title="账户与快捷面板 (?)" aria-label="账户与快捷面板">
+          <button type="button" class="rail-avatar-btn" id="btn-account-hub" title="账户与偏好" aria-label="账户与偏好">
             <span id="account-avatar-char">A</span>
             <span class="badge badge-alert" id="badge-dlq" hidden>0</span>
           </button>
@@ -179,7 +181,6 @@
           <div class="stream-title-row">
             <h2 id="stream-send-title">已发信</h2>
             <div class="stream-actions">
-              <button type="button" id="btn-compose" class="btn-sm">写信</button>
               <button type="button" id="btn-send-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
             </div>
           </div>
@@ -215,7 +216,7 @@
           <div class="stream-title-row">
             <h2>垃圾桶</h2>
             <div class="stream-actions">
-              <button type="button" id="btn-empty-trash" class="btn-sm btn-danger-ghost" title="清空垃圾桶">清空垃圾桶</button>
+              <button type="button" id="btn-empty-trash" class="btn-sm btn-danger" title="清空垃圾桶">清空垃圾桶</button>
               <button type="button" id="btn-trash-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
             </div>
           </div>
@@ -251,7 +252,6 @@
             <h2 id="settings-stream-heading">设置</h2>
             <span id="settings-version" class="version-foot"></span>
           </div>
-          <p id="settings-subtitle" class="stream-subtitle">列表的添加、移除和排序会直接保存。</p>
         </div>
 
         <p id="notice" class="stream-notice" role="status"></p>
@@ -288,8 +288,8 @@
               </div>
               <div class="meta-grid">
                 <div class="meta-item"><span class="meta-label">发件人：</span><span id="detail-from" class="meta-val"></span></div>
-                <div class="meta-item"><span class="meta-label">收件人：</span><span id="detail-to" class="meta-val"></span></div>
                 <div class="meta-item"><span class="meta-label">时间：</span><span id="detail-time" class="meta-val"></span></div>
+                <div class="meta-item"><span class="meta-label">收件人：</span><span id="detail-to" class="meta-val"></span></div>
                 <div class="meta-item meta-item-verdict">
                   <span class="meta-label">分类：</span>
                   <div class="verdict-control-group">
@@ -319,14 +319,28 @@
                 <button type="button" class="tab-btn" data-tab="raw">信头</button>
               </div>
               <div class="tab-actions">
-                <button type="button" id="btn-reply" class="btn-sm" title="按这封回一封" hidden>回复</button>
-                <button type="button" id="btn-mark-unread" class="btn-sm" title="标为未读 (U)" hidden>标为未读</button>
-                <button type="button" id="btn-reclassify" class="btn-sm" title="按当前提示词再分一次">重分类</button>
-                <a id="btn-download-eml" class="btn-sm btn-link" target="_blank" download title="下载原始 EML">下载</a>
-                <button type="button" id="btn-block-mail" class="btn-sm btn-danger-ghost" title="以后这个地址来的信直接进垃圾桶" hidden>加入黑名单</button>
-                <button type="button" id="btn-trash-mail" class="btn-sm btn-danger-ghost" title="移入垃圾桶">移入垃圾桶</button>
+                <button type="button" id="btn-reply" class="btn-sm btn-accent-soft" title="回复这封邮件" hidden>
+                  <svg class="ico ico-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reply"></use></svg>
+                  <span>回复</span>
+                </button>
+                <button type="button" id="btn-mark-unread" class="btn-icon" title="标为未读 (U)" aria-label="标为未读" hidden>
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mail-unread"></use></svg>
+                </button>
                 <button type="button" id="btn-restore-mail" class="btn-sm" title="从垃圾桶恢复" hidden>恢复</button>
+                <button type="button" id="btn-trash-mail" class="btn-icon btn-icon-danger" title="移入垃圾桶" aria-label="移入垃圾桶">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"></use></svg>
+                </button>
                 <button type="button" id="btn-delete-mail" class="btn-sm btn-danger" title="永久删除" hidden>彻底删除</button>
+                <div class="more-menu-wrap" id="detail-more-wrap">
+                  <button type="button" id="btn-detail-more" class="btn-icon" title="更多操作" aria-label="更多操作" aria-expanded="false">
+                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"></use></svg>
+                  </button>
+                  <div id="detail-more-menu" class="more-menu" hidden>
+                    <button type="button" id="btn-reclassify" class="menu-item" title="按当前提示词重新分拣">重新分拣</button>
+                    <a id="btn-download-eml" class="menu-item" target="_blank" download title="下载原始 EML">下载原文 EML</a>
+                    <button type="button" id="btn-block-mail" class="menu-item is-danger" title="后续来自此地址的信直接进垃圾桶" hidden>加入黑名单</button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -345,11 +359,10 @@
               </div>
 
               <section class="inlined-preview-section">
-                <div class="section-subhead">
-                  <span class="subhead-title">正文</span>
+                <div class="section-subhead" id="preview-subhead">
                   <div class="preview-actions">
-                    <p class="preview-guard" id="preview-guard">共 0 处外链资源未加载</p>
-                    <button type="button" id="btn-load-images" class="btn-sec-action">显示图片</button>
+                    <p class="preview-guard" id="preview-guard" hidden>共 0 处外链资源未加载</p>
+                    <button type="button" id="btn-load-images" class="btn-sec-action" hidden>显示图片</button>
                     <button type="button" id="btn-expand-preview" class="btn-sec-action">展开高度</button>
                   </div>
                 </div>
@@ -408,10 +421,10 @@
               <div class="block-head">
                 <div>
                   <h2>成员与权限</h2>
-                  <p class="muted">精确邮箱（含 +tag）、前缀通配、整域接管。前缀按字面起首，team 会匹配 teammate。整域接住没被更具体规则分走的地址，连历史信一起划走。</p>
+                  <p class="muted">管理独立登录账号、邮箱路由与每日发信额度。</p>
                 </div>
                 <div class="page-tools">
-                  <button type="button" id="btn-new-user" class="btn-sm">新建账号</button>
+                  <button type="button" id="btn-new-user" class="btn-sm btn-accent-soft">新建账号</button>
                   <button type="button" id="btn-users-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
                 </div>
               </div>
@@ -436,51 +449,56 @@
               <div class="block-head">
                 <div>
                   <h2>开通独立账号</h2>
-                  <p class="muted">为信任的成员创建独立登录凭证，并分配专属收发邮箱或整域权限。</p>
+                  <p class="muted">创建独立登录凭证并分配收发邮箱权限。</p>
                 </div>
+                <button type="button" id="btn-uc-cancel" class="btn-sm btn-ghost">收起</button>
               </div>
               <form id="user-create-form" class="send-form">
-                <label class="name-row">
-                  <span class="name-key">登录账号</span>
-                  <input id="uc-username" maxlength="128" autocomplete="off" required placeholder="如 alice 或 alice@example.com">
-                </label>
-                <label class="name-row">
-                  <span class="name-key">显示名称</span>
-                  <input id="uc-display-name" maxlength="40" autocomplete="off" placeholder="对外发信默认称呼，可空">
-                </label>
-                <label class="name-row">
-                  <span class="name-key">初始密码</span>
-                  <div class="inline-row">
+                <div class="form-grid-2">
+                  <label class="form-field">
+                    <span class="form-label">登录账号</span>
+                    <input id="uc-username" maxlength="128" autocomplete="off" required placeholder="如 alice 或 alice@example.com">
+                  </label>
+                  <label class="form-field">
+                    <span class="form-label">显示名称</span>
+                    <input id="uc-display-name" maxlength="40" autocomplete="off" placeholder="对外发信默认称呼，可空">
+                  </label>
+                </div>
+                <label class="form-field">
+                  <span class="form-label">初始密码</span>
+                  <div class="inline-row inline-row-nowrap">
                     <input id="uc-password" type="text" maxlength="200" autocomplete="off" required placeholder="至少 8 位">
                     <button type="button" id="btn-uc-gen-pass" class="btn-fit ghost">随机生成</button>
                   </div>
                 </label>
-                <label class="name-row">
-                  <span class="name-key">权限角色</span>
-                  <div class="inline-row">
-                    <select id="uc-role" class="field-select-fit">
+                <div class="form-grid-2">
+                  <label class="form-field">
+                    <span class="form-label">权限角色</span>
+                    <select id="uc-role">
                       <option value="member" selected>普通成员（仅限所配邮箱）</option>
                       <option value="admin">管理员（全站权限）</option>
                     </select>
-                    <span class="muted">每日发信上限</span>
-                    <input id="uc-quota" class="field-narrow" inputmode="numeric" value="100" autocomplete="off">
-                  </div>
-                </label>
-                <label class="name-row">
-                  <span class="name-key">密保邮箱</span>
+                  </label>
+                  <label class="form-field">
+                    <span class="form-label">每日发信上限</span>
+                    <input id="uc-quota" inputmode="numeric" value="100" autocomplete="off">
+                  </label>
+                </div>
+                <label class="form-field">
+                  <span class="form-label">密保邮箱</span>
                   <input id="uc-recovery" maxlength="254" autocomplete="off" placeholder="用于自助接收重置验证码，可空">
                 </label>
-                <label class="name-row">
-                  <span class="name-key">首配邮箱</span>
-                  <div class="inline-row">
+                <div class="form-field">
+                  <label class="form-label" for="uc-mb-local">首配邮箱</label>
+                  <div class="inline-row inline-row-nowrap">
                     <input id="uc-mb-local" class="field-narrow" maxlength="64" autocomplete="off" placeholder="前缀或 *">
                     <span class="muted">@</span>
-                    <select id="uc-mb-domain" class="field-select-fit"></select>
+                    <select id="uc-mb-domain"></select>
                   </div>
-                </label>
-                <p class="muted">精确邮箱（含 +tag）、前缀通配、整域接管。前缀按字面起首，team 会匹配 teammate。整域接住没被更具体规则分走的地址，连历史信一起划走。填 * 做整域，可留空稍后分配。</p>
-                <label class="name-row">
-                  <span class="name-key">备注</span>
+                  <p class="field-help">支持精确邮箱（含 +tag）、前缀通配（字面起首）或填 * 整域接管；可留空稍后分配。</p>
+                </div>
+                <label class="form-field">
+                  <span class="form-label">备注</span>
                   <input id="uc-notes" maxlength="500" autocomplete="off" placeholder="管理备注，可空">
                 </label>
                 <p id="uc-form-error" class="form-error" role="alert" hidden></p>
@@ -761,7 +779,7 @@
         </div>
       </header>
       <form id="send-form" class="compose-body">
-        <p class="muted compose-quota" id="send-quota-hint">先存原文，再排队发出。输入内容自动暂存在当前浏览器，发出后清除。</p>
+        <p class="muted compose-quota" id="send-quota-hint" hidden></p>
         <div id="reply-banner" class="reply-banner" hidden>
           <span id="reply-banner-text" class="reply-banner-text"></span>
           <button type="button" id="btn-cancel-reply" class="btn-inline-link">取消回复关联</button>
@@ -809,61 +827,77 @@
       </form>
     </aside>
 
-    <div id="account-modal" class="modal" hidden>
-      <div class="modal-card hub-card" role="dialog" aria-modal="true" aria-labelledby="hub-user-name">
-        <header class="hub-head">
-          <div class="hub-identity">
-            <span class="hub-avatar" id="hub-avatar-char" aria-hidden="true">A</span>
-            <div class="hub-identity-copy">
-              <div class="hub-name-row">
-                <h2 id="hub-user-name">admin</h2>
-                <span class="hub-role-pill" id="hub-user-role">管理员</span>
-              </div>
-              <p class="hub-sub" id="hub-user-sub"></p>
-            </div>
+    <div id="account-modal" class="account-popover" role="menu" aria-label="账户菜单" hidden>
+      <header class="popover-identity">
+        <span class="hub-avatar" id="hub-avatar-char" aria-hidden="true">A</span>
+        <div class="hub-identity-copy">
+          <div class="hub-name-row">
+            <h2 id="hub-user-name">admin</h2>
+            <span class="hub-role-pill" id="hub-user-role">管理员</span>
           </div>
-          <div class="hub-head-actions">
-            <button type="button" id="logout" class="btn-sm btn-danger-ghost" title="退出登录">退出登录</button>
-            <button type="button" id="btn-hub-close" class="reset-close" aria-label="关闭">×</button>
-          </div>
-        </header>
-
-        <div id="hub-modules" class="hub-modules">
-          <section class="hub-section" id="hub-dlq-section" hidden>
-            <div class="hub-notice-row">
-              <div class="hub-notice-copy">
-                <span class="hub-dot" id="hub-dlq-dot" aria-hidden="true"></span>
-                <div>
-                  <p class="hub-notice-title" id="hub-dlq-title">处理失败通知</p>
-                  <p class="hub-notice-desc" id="hub-dlq-desc">当前无停住任务</p>
-                </div>
-              </div>
-              <button type="button" id="btn-hub-goto-dlq" class="btn-sm">跳转</button>
-            </div>
-          </section>
-
-          <section class="hub-section" id="hub-shortcuts-section">
-            <div class="hub-section-head">
-              <h3>键盘快捷键</h3>
-              <kbd>?</kbd>
-            </div>
-            <div class="shortcut-grid">
-              <div class="shortcut-row"><span>下一封 / 上一封</span><span><kbd>J</kbd> <kbd>K</kbd></span></div>
-              <div class="shortcut-row"><span>聚焦搜索框</span><span><kbd>/</kbd></span></div>
-              <div class="shortcut-row"><span>清空搜索 / 关闭弹窗</span><span><kbd>Esc</kbd></span></div>
-              <div class="shortcut-row"><span>打开悬浮写信窗口</span><span><kbd>C</kbd></span></div>
-              <div class="shortcut-row"><span>刷新当前列表</span><span><kbd>R</kbd></span></div>
-              <div class="shortcut-row"><span>当前信件标为未读</span><span><kbd>U</kbd></span></div>
-              <div class="shortcut-row"><span>星标切换</span><span><kbd>S</kbd></span></div>
-              <div class="shortcut-row"><span>写信框内直接发出</span><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span></div>
-              <div class="shortcut-row"><span>打开或关闭此面板</span><span><kbd>?</kbd></span></div>
-            </div>
-          </section>
+          <p class="hub-sub" id="hub-user-sub"></p>
         </div>
+      </header>
 
-        <footer class="hub-foot">
-          <span id="hub-version" class="version-foot"></span>
-        </footer>
+      <div class="hub-alert-row" id="hub-dlq-section" hidden>
+        <div class="hub-alert-copy">
+          <span class="hub-dot" id="hub-dlq-dot" aria-hidden="true"></span>
+          <div>
+            <p class="hub-notice-title" id="hub-dlq-title">处理失败</p>
+            <p class="hub-notice-desc" id="hub-dlq-desc"></p>
+          </div>
+        </div>
+        <button type="button" id="btn-hub-goto-dlq" class="btn-sm btn-danger">查看</button>
+      </div>
+
+      <div class="menu-divider"></div>
+
+      <button type="button" id="btn-theme" class="menu-item">
+        <span class="menu-item-left">
+          <span class="icon" id="theme-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"></use></svg></span>
+          <span id="theme-label">切换浅色</span>
+        </span>
+      </button>
+
+      <button type="button" id="btn-open-shortcuts" class="menu-item">
+        <span class="menu-item-left">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-keyboard"></use></svg>
+          <span>键盘快捷键</span>
+        </span>
+        <kbd>?</kbd>
+      </button>
+
+      <div class="menu-divider"></div>
+
+      <button type="button" id="logout" class="menu-item is-danger">
+        <span class="menu-item-left">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-logout"></use></svg>
+          <span>退出登录</span>
+        </span>
+      </button>
+
+      <footer class="popover-foot">
+        <span id="hub-version" class="version-foot"></span>
+      </footer>
+    </div>
+
+    <div id="shortcuts-modal" class="modal" hidden>
+      <div class="modal-card shortcut-card" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+        <header class="modal-head">
+          <h2 id="shortcuts-title">键盘快捷键</h2>
+          <button type="button" id="btn-shortcuts-close" class="reset-close" aria-label="关闭">×</button>
+        </header>
+        <div class="shortcut-grid">
+          <div class="shortcut-row"><span>下一封 / 上一封</span><span class="shortcut-keys"><kbd>J</kbd><kbd>K</kbd></span></div>
+          <div class="shortcut-row"><span>聚焦搜索框</span><span class="shortcut-keys"><kbd>/</kbd></span></div>
+          <div class="shortcut-row"><span>清空搜索 / 关闭弹窗</span><span class="shortcut-keys"><kbd>Esc</kbd></span></div>
+          <div class="shortcut-row"><span>打开写信窗口</span><span class="shortcut-keys"><kbd>C</kbd></span></div>
+          <div class="shortcut-row"><span>刷新当前列表</span><span class="shortcut-keys"><kbd>R</kbd></span></div>
+          <div class="shortcut-row"><span>当前信件标为未读</span><span class="shortcut-keys"><kbd>U</kbd></span></div>
+          <div class="shortcut-row"><span>星标切换</span><span class="shortcut-keys"><kbd>S</kbd></span></div>
+          <div class="shortcut-row"><span>写信框内发出</span><span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></span></div>
+          <div class="shortcut-row"><span>打开或关闭此面板</span><span class="shortcut-keys"><kbd>?</kbd></span></div>
+        </div>
       </div>
     </div>
 

@@ -25,7 +25,7 @@ export function resetUsersForAccount() {
   state.usersQuery = "";
   state.hasMembers = false;
   state.selectedUserId = "";
-  state.creatingUser = true;
+  state.creatingUser = false;
   clearCreateUserFeedback();
   const form = document.querySelector("#user-create-form");
   if (form) form.reset();
@@ -72,18 +72,18 @@ export async function loadUsersPage() {
     syncAdminScopeOptions();
     if (!usersSectionOpen()) return;
     renderUsersStream();
-    if (!state.creatingUser && state.selectedUserId) {
+    if (state.creatingUser) {
+      openCreateUserCard({ keepListOnNarrow: true });
+      return;
+    }
+    if (state.selectedUserId) {
       const found = state.usersList.find((u) => u.id === state.selectedUserId);
       if (found) {
         renderUserDetail(found);
         return;
       }
     }
-    if (state.usersList.length > 0 && !state.creatingUser) {
-      selectUser(state.usersList[0].id, { keepListOnNarrow: true });
-    } else {
-      openCreateUserCard({ keepListOnNarrow: true });
-    }
+    closeCreateUserCard();
   } catch (err) {
     toast("读取成员列表失败: " + explain(err));
   }
@@ -146,7 +146,7 @@ export function renderUsersStream() {
   if (note) {
     if (state.usersList.length === 0) {
       note.hidden = false;
-      note.textContent = "尚未创建独立成员账号，下方可直接开通。";
+      note.textContent = "尚未创建独立成员账号，点击右上角「新建账号」开通。";
     } else if (filtered.length === 0) {
       note.hidden = false;
       note.textContent = "没有匹配的成员";
@@ -206,7 +206,7 @@ export function renderMemberMailboxes() {
 function createUserStreamCard(user) {
   const card = document.createElement("button");
   card.type = "button";
-  card.className = "mail-item";
+  card.className = "mail-item no-gutter";
   card.dataset.id = user.id;
   if (!state.creatingUser && user.id === state.selectedUserId) {
     card.classList.add("selected");
@@ -220,23 +220,24 @@ function createUserStreamCard(user) {
 
   const badgeWrap = document.createElement("div");
   badgeWrap.className = "step-actions";
-  const rolePill = document.createElement("span");
-  rolePill.className = "role-pill" + (user.role === "admin" ? " is-admin" : "");
-  rolePill.textContent = user.role === "admin" ? "管理员" : "成员";
-  badgeWrap.append(rolePill);
+  if (user.role === "admin") {
+    const rolePill = document.createElement("span");
+    rolePill.className = "role-pill is-admin";
+    rolePill.textContent = "管理员";
+    badgeWrap.append(rolePill);
+  }
   if (user.status === "disabled") {
     const disPill = document.createElement("span");
     disPill.className = "role-pill is-disabled";
     disPill.textContent = "已停用";
     badgeWrap.append(disPill);
   }
-  line1.append(nameSpan, badgeWrap);
+  line1.append(nameSpan);
+  if (badgeWrap.childElementCount > 0) line1.append(badgeWrap);
 
-  const line2 = document.createElement("p");
-  line2.className = "item-subject";
   const boxes = Array.isArray(user.mailboxes) ? user.mailboxes : [];
-  line2.textContent =
-    boxes.length > 0 ? boxes.map((b) => b.address).join(", ") : "尚未分配邮箱";
+  const boxText = boxes.length > 0 ? boxes.map((b) => b.address).join(", ") : "尚未分配邮箱";
+  const sameAsTitle = !user.displayName && boxes.length === 1 && boxes[0].address === user.username;
 
   const line3 = document.createElement("div");
   line3.className = "item-line3";
@@ -246,9 +247,30 @@ function createUserStreamCard(user) {
   statLine.textContent = `收件 ${stats.totalMessages}（未读 ${stats.unreadMessages}） · 今日已发 ${stats.sentToday}/${user.quotaSendPerDay}`;
   line3.append(statLine);
 
-  card.append(line1, line2, line3);
+  if (sameAsTitle) {
+    card.append(line1, line3);
+  } else {
+    const line2 = document.createElement("p");
+    line2.className = "item-subject";
+    line2.textContent = boxText;
+    card.append(line1, line2, line3);
+  }
   card.addEventListener("click", () => selectUser(user.id));
   return card;
+}
+
+export function closeCreateUserCard() {
+  state.creatingUser = false;
+  const createCard = document.querySelector("#user-create-card");
+  if (createCard) createCard.hidden = true;
+}
+
+export function toggleCreateUserCard() {
+  if (state.creatingUser) {
+    closeCreateUserCard();
+  } else {
+    openCreateUserCard();
+  }
 }
 
 export function openCreateUserCard(options = {}) {
