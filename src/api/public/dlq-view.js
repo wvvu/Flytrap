@@ -9,7 +9,7 @@ import { switchNav } from "./nav.js";
 import { selectMail } from "./mail-view.js";
 
 function dlqSectionOpen() {
-  return state.currentView === "settings" && state.currentSettingsSection === "dlq";
+  return state.settingsOpen && state.currentSettingsSection === "dlq";
 }
 
 export function syncSettingsDlqBadge() {

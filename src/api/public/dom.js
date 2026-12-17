@@ -72,7 +72,6 @@ export const viewMail = document.querySelector("#view-mail");
 export const viewSettings = document.querySelector("#view-settings");
 export const exitSettingsBtn = document.querySelector("#btn-exit-settings");
 export const settingsThemeBtn = document.querySelector("#btn-settings-theme");
-export const userCreateModal = document.querySelector("#user-create-modal");
 export const composeSheet = document.querySelector("#compose-sheet");
 export const composeSheetTitle = document.querySelector("#compose-sheet-title");
 export const composeIdentitySelect = document.querySelector("#send-identity-pick");

@@ -37,7 +37,7 @@ export function resetUsersForAccount() {
   }
   document.querySelector("#users-cards-host")?.replaceChildren();
   closeUserDetail();
-  closeCreateUserModal();
+  closeCreateUserView();
 }
 
 function setFormError(el, message) {
@@ -47,7 +47,7 @@ function setFormError(el, message) {
 }
 
 function usersSectionOpen() {
-  return state.currentView === "settings" && state.currentSettingsSection === "users";
+  return state.settingsOpen && state.currentSettingsSection === "users";
 }
 
 export async function loadUsersPage() {
@@ -249,19 +249,26 @@ function createUserListRow(user) {
   return row;
 }
 
-export function openCreateUserModal() {
+export function openCreateUserView() {
   state.creatingUser = true;
+  state.selectedUserId = "";
   clearCreateUserFeedback();
   populateDomainSelect(document.querySelector("#uc-mb-domain"));
-  const modal = document.querySelector("#user-create-modal");
-  if (modal) modal.hidden = false;
+  const listView = document.querySelector("#users-list-view");
+  const detailWrap = document.querySelector("#user-detail-wrap");
+  const createView = document.querySelector("#user-create-view");
+  if (listView) listView.hidden = true;
+  if (detailWrap) detailWrap.hidden = true;
+  if (createView) createView.hidden = false;
   document.querySelector("#uc-username")?.focus();
 }
 
-export function closeCreateUserModal() {
+export function closeCreateUserView() {
   state.creatingUser = false;
-  const modal = document.querySelector("#user-create-modal");
-  if (modal) modal.hidden = true;
+  const createView = document.querySelector("#user-create-view");
+  const listView = document.querySelector("#users-list-view");
+  if (createView) createView.hidden = true;
+  if (listView && !state.selectedUserId) listView.hidden = false;
 }
 
 export function closeUserDetail() {

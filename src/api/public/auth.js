@@ -11,6 +11,7 @@ import {
   resetError,
   resetModal,
   resetPasswordStep,
+  viewSettings,
 } from "./dom.js";
 import { request } from "./net.js";
 import { explain, toast } from "./ui.js";
@@ -62,6 +63,8 @@ export function showLogin() {
   resetUsersForAccount();
   state.selectedUserId = "";
   state.creatingUser = false;
+  state.settingsOpen = false;
+  if (viewSettings) viewSettings.hidden = true;
   state.keyProbeResults.clear();
   document.title = "登录";
   if (appEl) appEl.classList.remove("is-booting");

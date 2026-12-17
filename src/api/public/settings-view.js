@@ -3,7 +3,7 @@ import { SETTING_SECTIONS } from "./constants.js";
 import { state } from "./state.js";
 import { navSettingsBtn, navUsersBtn } from "./dom.js";
 import { request } from "./net.js";
-import { explain, setViewTitle, toast } from "./ui.js";
+import { explain, toast } from "./ui.js";
 import {
   applyAppearance,
   labelName,
@@ -21,7 +21,7 @@ import {
   syncAttemptSave,
   syncPromptSave,
 } from "./settings-ai.js";
-import { closeUserDetail, loadUsersPage, renderMemberMailboxes } from "./users-view.js";
+import { closeCreateUserView, closeUserDetail, loadUsersPage, renderMemberMailboxes } from "./users-view.js";
 import { loadDlqJobs, syncSettingsDlqBadge } from "./dlq-view.js";
 
 export function visibleSettingSections() {
@@ -111,7 +111,7 @@ export function renderProfileFields() {
 }
 
 export function renderSettingsNav() {
-  if (state.currentView !== "settings") return;
+  if (!state.settingsOpen) return;
   const host = document.querySelector("#settings-nav");
   if (!host) return;
   const sections = visibleSettingSections();
@@ -175,10 +175,12 @@ export function showSettingsSection(id) {
   }
 
   navUsersBtn?.classList.toggle("active", false);
-  navSettingsBtn?.classList.toggle("active", true);
-  setViewTitle("settings");
+  navSettingsBtn?.classList.toggle("active", state.settingsOpen);
 
-  if (nextId !== "users") closeUserDetail();
+  if (nextId !== "users") {
+    closeCreateUserView();
+    closeUserDetail();
+  }
   if (state.isAdmin && nextId === "status") {
     void loadLogs();
     void loadMachineLine();

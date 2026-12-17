@@ -192,21 +192,39 @@ export function setStarredMode(on) {
   void reloadMessages();
 }
 
+export async function openSettings(section) {
+  if (section) state.currentSettingsSection = section;
+  state.settingsOpen = true;
+  if (viewSettings) viewSettings.hidden = false;
+  navSettingsBtn?.classList.add("active");
+  renderSettingsNav();
+  showSettingsSection(state.currentSettingsSection);
+  await loadSettingsPage();
+}
+
+export function closeSettings() {
+  if (!state.settingsOpen) return;
+  state.settingsOpen = false;
+  if (viewSettings) viewSettings.hidden = true;
+  navSettingsBtn?.classList.remove("active");
+  setViewTitle(state.currentView);
+  syncSubfiltersBar(state.currentView);
+  refreshShownNames();
+}
+
 export async function switchNav(view) {
   if (view === "users") {
-    if (!state.isAdmin) view = "inbox";
-    else {
-      state.currentSettingsSection = "users";
-      view = "settings";
-    }
+    if (state.isAdmin) return openSettings("users");
+    view = "inbox";
   }
   if (view === "dlq") {
-    if (!state.isAdmin) view = "inbox";
-    else {
-      state.currentSettingsSection = "dlq";
-      view = "settings";
-    }
+    if (state.isAdmin) return openSettings("dlq");
+    view = "inbox";
   }
+  if (view === "settings") {
+    return openSettings();
+  }
+  if (state.settingsOpen) closeSettings();
   if (state.inboxPromoOnly) {
     state.inboxPromoOnly = false;
     paintPromoBtn();
@@ -214,9 +232,6 @@ export async function switchNav(view) {
   if (state.starredOnly) {
     state.starredOnly = false;
     paintStarredBtn();
-  }
-  if (view === "inbox" || view === "spam" || view === "send" || view === "trash") {
-    state.lastMailView = view;
   }
   state.currentView = view;
   setViewTitle(view);
@@ -227,10 +242,7 @@ export async function switchNav(view) {
 
   const navBtns = [navInboxBtn, navSendBtn, navSpamBtn, navTrashBtn, navUsersBtn, navSettingsBtn, accountHubBtn];
   navBtns.forEach((b) => b?.classList.remove("active"));
-  const viewPanels = [viewMail, viewSettings];
-  viewPanels.forEach((p) => {
-    if (p) p.hidden = true;
-  });
+  if (viewMail) viewMail.hidden = true;
 
   streamInboxHeader.hidden = true;
   if (streamSendHeader) streamSendHeader.hidden = true;
@@ -283,12 +295,6 @@ export async function switchNav(view) {
     if (streamTrashHeader) streamTrashHeader.hidden = false;
     viewMail.hidden = false;
     await reloadTrash();
-  } else if (view === "settings") {
-    navSettingsBtn?.classList.add("active");
-    if (viewSettings) viewSettings.hidden = false;
-    renderSettingsNav();
-    showSettingsSection(state.currentSettingsSection);
-    await loadSettingsPage();
   }
 }
 

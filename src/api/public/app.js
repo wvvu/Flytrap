@@ -61,9 +61,9 @@ import {
   themeBtn,
   trashQueryInput,
   trashRefreshBtn,
-  userCreateModal,
   usersQueryInput,
   usersRefreshBtn,
+  viewSettings,
 } from "./dom.js";
 import { request } from "./net.js";
 import {
@@ -78,7 +78,7 @@ import {
   toggleShortcutsModal,
 } from "./ui.js";
 import { debounce, hashMailId } from "./util.js";
-import { initTheme, revealApp, setPromoMode, setStarredMode, switchNav, toggleTheme } from "./shell.js";
+import { closeSettings, initTheme, openSettings, revealApp, setPromoMode, setStarredMode, switchNav, toggleTheme } from "./shell.js";
 import {
   closeReset,
   finishReset,
@@ -138,11 +138,11 @@ import {
 } from "./settings-ai.js";
 import { loadLogs } from "./settings-view.js";
 import {
-  closeCreateUserModal,
+  closeCreateUserView,
   copyCreatedCredentials,
   fillCreateRandomPassword,
   loadUsersPage,
-  openCreateUserModal,
+  openCreateUserView,
   renderUsersStream,
   submitCreateUser,
 } from "./users-view.js";
@@ -235,8 +235,11 @@ btnEmptyCompose?.addEventListener("click", () => openComposer());
 navSpamBtn?.addEventListener("click", () => void switchNav("spam"));
 navTrashBtn?.addEventListener("click", () => void switchNav("trash"));
 navUsersBtn?.addEventListener("click", () => void switchNav("users"));
-navSettingsBtn?.addEventListener("click", () => void switchNav("settings"));
-exitSettingsBtn?.addEventListener("click", () => void switchNav(state.lastMailView || "inbox"));
+navSettingsBtn?.addEventListener("click", () => void openSettings());
+exitSettingsBtn?.addEventListener("click", () => closeSettings());
+viewSettings?.addEventListener("click", (e) => {
+  if (e.target === viewSettings) closeSettings();
+});
 settingsThemeBtn?.addEventListener("click", () => toggleTheme());
 
 // 列表头与过滤器事件
@@ -315,13 +318,10 @@ document.querySelector("#classify-tabs")?.addEventListener("click", (e) => {
   }
 });
 
-// 成员管理页事件与新建弹窗
-newUserBtn?.addEventListener("click", () => openCreateUserModal());
-document.querySelector("#btn-uc-cancel")?.addEventListener("click", () => closeCreateUserModal());
-document.querySelector("#btn-uc-close-foot")?.addEventListener("click", () => closeCreateUserModal());
-userCreateModal?.addEventListener("click", (e) => {
-  if (e.target === userCreateModal) closeCreateUserModal();
-});
+// 成员管理页事件与原地新建视图
+newUserBtn?.addEventListener("click", () => openCreateUserView());
+document.querySelector("#btn-uc-cancel")?.addEventListener("click", () => closeCreateUserView());
+document.querySelector("#btn-uc-close-foot")?.addEventListener("click", () => closeCreateUserView());
 usersRefreshBtn?.addEventListener("click", () => void loadUsersPage());
 document.querySelector("#users-search-form")?.addEventListener("submit", (e) => e.preventDefault());
 usersQueryInput?.addEventListener("input", () => {
@@ -604,11 +604,14 @@ btnReclassify?.addEventListener("click", () => {
 });
 
 function activeSearchInput() {
+  if (state.settingsOpen) {
+    if (state.currentSettingsSection === "dlq") return document.querySelector("#dlq-q");
+    if (state.currentSettingsSection === "users") return usersQueryInput;
+    return null;
+  }
   if (state.currentView === "inbox" || state.currentView === "spam") return queryInput;
   if (state.currentView === "trash") return trashQueryInput;
   if (state.currentView === "send") return document.querySelector("#send-q");
-  if (state.currentView === "settings" && state.currentSettingsSection === "dlq") return document.querySelector("#dlq-q");
-  if (state.currentView === "settings" && state.currentSettingsSection === "users") return usersQueryInput;
   return null;
 }
 
@@ -641,9 +644,13 @@ window.addEventListener("keydown", (e) => {
       toggleShortcutsModal(false);
       return;
     }
-    if (userCreateModal && !userCreateModal.hidden) {
+    if (handleEscapeInSearch(e.target)) {
       e.preventDefault();
-      closeCreateUserModal();
+      return;
+    }
+    if (state.settingsOpen) {
+      e.preventDefault();
+      closeSettings();
       return;
     }
     if (accountModal && !accountModal.hidden) {
@@ -689,7 +696,6 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (shortcutsModal && !shortcutsModal.hidden) return;
-  if (userCreateModal && !userCreateModal.hidden) return;
   if (accountModal && !accountModal.hidden) return;
 
   if (e.key === "/") {
@@ -703,6 +709,12 @@ window.addEventListener("keydown", (e) => {
   }
 
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+  if (state.settingsOpen) {
+    if (state.currentSettingsSection === "dlq" && key === "r") void loadDlqJobs();
+    else if (state.currentSettingsSection === "users" && key === "r") void loadUsersPage();
+    return;
+  }
 
   if (key === "c") {
     e.preventDefault();
@@ -738,10 +750,6 @@ window.addEventListener("keydown", (e) => {
     if (key === "j") navigateSent(1);
     else if (key === "k") navigateSent(-1);
     else if (key === "r") void loadSendPage();
-  } else if (state.currentView === "settings" && state.currentSettingsSection === "dlq" && key === "r") {
-    void loadDlqJobs();
-  } else if (state.currentView === "settings" && state.currentSettingsSection === "users" && key === "r") {
-    void loadUsersPage();
   }
 });
 
