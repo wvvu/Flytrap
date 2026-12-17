@@ -73,7 +73,7 @@ import {
   resolveListOtp,
 } from "./util.js";
 import { showLogin } from "./auth.js";
-import { labelName, renderBlockList } from "./settings-view.js";
+import { labelName, renderBlockList } from "./settings-names.js";
 
 export function syncListLabel() {
   if (!labelInput) return;

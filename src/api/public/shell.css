@@ -181,7 +181,7 @@
   text-align: left;
 }
 
-/* 三列主壳 */
+/* 三列主壳；进入设置后切为全宽独立设置视图 */
 .app-shell {
   display: grid;
   grid-template-columns: 74px 368px 1fr;
@@ -191,7 +191,18 @@
 }
 
 .app-shell[data-view="settings"] {
-  grid-template-columns: 74px 212px 1fr;
+  grid-template-columns: 1fr;
+}
+
+.app-shell[data-view="settings"] .rail,
+.app-shell[data-view="settings"] .stream {
+  display: none;
+}
+
+.app-shell[data-view="settings"] .workspace {
+  display: flex !important;
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .app-shell.is-booting {
@@ -500,45 +511,6 @@
   flex-direction: column;
 }
 
-/* 设置页左侧紧凑导航 */
-.app-shell[data-view="settings"] .stream-header {
-  padding: 16px 14px 12px;
-  border-bottom: none;
-}
-
-.app-shell[data-view="settings"] .item-list {
-  padding: 4px 10px 16px;
-  gap: 2px;
-}
-
-.settings-nav-btn {
-  width: 100%;
-  padding: 9px 12px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.settings-nav-btn:hover {
-  background: var(--bg-card-hover);
-  color: var(--text-main);
-}
-
-.settings-nav-btn.selected {
-  background: var(--accent-soft);
-  color: var(--primary);
-  font-weight: 600;
-}
-
 /* 第三列：工作舞台 */
 .workspace {
   background: var(--bg-workspace);
@@ -584,10 +556,14 @@
 }
 
 @media (max-width: 1035px) {
-  .app-shell,
-  .app-shell[data-view="settings"] {
+  .app-shell {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .app-shell[data-view="settings"] {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
   }
 
   .rail {

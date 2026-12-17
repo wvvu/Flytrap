@@ -1,27 +1,47 @@
-// 处理失败（DLQ）：失败任务列表、详情、重试 / 忽略 / 全部重试。
+// 失败队列（整合进设置页「系统 → 失败队列」）：任务过滤、单步/整封/全部重试与忽略。
 import { STEP_NAMES, STEP_ORDER } from "./constants.js";
 import { state } from "./state.js";
-import { dlqEmptyEl, dlqNoticeEl, failureDetailEl, listEl, retryAllBtn } from "./dom.js";
+import { dlqListEl, dlqNoticeEl, retryAllBtn } from "./dom.js";
 import { request } from "./net.js";
-import { askConfirm, copyText, explain, setMobilePane, syncAccountHubDlq, toast } from "./ui.js";
-import { formatFrom, formatFullTime, formatRecipients, formatShortTime } from "./util.js";
+import { askConfirm, copyText, explain, syncAccountHubDlq, toast } from "./ui.js";
+import { formatFrom, formatFullTime, formatRecipients } from "./util.js";
 import { switchNav } from "./nav.js";
 import { selectMail } from "./mail-view.js";
 
+function dlqSectionOpen() {
+  return state.currentView === "settings" && state.currentSettingsSection === "dlq";
+}
+
+export function syncSettingsDlqBadge() {
+  const badge = document.querySelector("#settings-dlq-badge");
+  if (!badge) return;
+  const counts = state.failureCounts || {};
+  const stopped = (counts.dead || 0) + (counts.failed || 0);
+  badge.hidden = !state.isAdmin || stopped <= 0;
+  if (stopped > 0) badge.textContent = stopped > 99 ? "99+" : String(stopped);
+}
+
 export async function loadDlqJobs(scope = state.currentDlqScope) {
+  if (!state.isAdmin) return;
   const token = ++state.dlqLoadToken;
   state.currentDlqScope = scope || "open";
-  listEl.replaceChildren();
-  if (dlqNoticeEl) dlqNoticeEl.textContent = "正在读取";
+  if (dlqListEl) dlqListEl.replaceChildren();
+  if (dlqNoticeEl) {
+    dlqNoticeEl.hidden = false;
+    dlqNoticeEl.textContent = "正在读取";
+  }
   try {
     const [res, summary] = await Promise.all([request(jobsUrl(state.currentDlqScope)), request("/v1/jobs/summary")]);
-    if (state.currentView !== "dlq" || token !== state.dlqLoadToken) return;
+    if (!dlqSectionOpen() || token !== state.dlqLoadToken) return;
     state.currentJobs = Array.isArray(res.items) ? res.items : [];
     paintDlqCounts(summary);
     renderFailureGroups(state.currentJobs);
   } catch (err) {
-    if (state.currentView !== "dlq" || token !== state.dlqLoadToken) return;
-    if (dlqNoticeEl) dlqNoticeEl.textContent = explain(err);
+    if (!dlqSectionOpen() || token !== state.dlqLoadToken) return;
+    if (dlqNoticeEl) {
+      dlqNoticeEl.hidden = false;
+      dlqNoticeEl.textContent = explain(err);
+    }
   }
 }
 
@@ -48,13 +68,14 @@ export function paintDlqCounts(summary) {
   setPillLabel("dismissed", "已放过", state.failureCounts.dismissed);
   const summaryEl = document.querySelector("#dlq-summary");
   if (summaryEl) {
-    const waiting = state.failureCounts.retrying ? `还有 ${state.failureCounts.retrying} 步会自己再试。` : "";
+    const waiting = state.failureCounts.retrying ? `另有 ${state.failureCounts.retrying} 步等待自动重试。` : "";
     summaryEl.textContent = stopped
-      ? `停住 ${stopped} 步。再试会重新排队，放过则先不动这步。${waiting}`
-      : `没有停住的步骤。${waiting}`;
+      ? `停住 ${stopped} 步，可重新排队或忽略。${waiting}`
+      : `当前没有停住的步骤。${waiting}`;
   }
   if (retryAllBtn) retryAllBtn.disabled = stopped === 0;
   syncAccountHubDlq(state.failureCounts);
+  syncSettingsDlqBadge();
 }
 
 export function setPillLabel(status, label, count) {
@@ -66,7 +87,8 @@ export function setPillLabel(status, label, count) {
 }
 
 export function renderFailureGroups(jobs) {
-  listEl.replaceChildren();
+  if (!dlqListEl) return;
+  dlqListEl.replaceChildren();
   const needle = state.dlqQuery;
   const groups = new Map();
   for (const job of jobs) {
@@ -76,81 +98,21 @@ export function renderFailureGroups(jobs) {
     groups.get(key).push(job);
   }
   if (dlqNoticeEl) {
-    if (jobs.length === 0) dlqNoticeEl.textContent = emptyDlqCopy(state.currentDlqScope);
-    else if (groups.size === 0) dlqNoticeEl.textContent = "没有符合搜索的记录";
-    else dlqNoticeEl.textContent = "";
+    if (jobs.length === 0) {
+      dlqNoticeEl.hidden = false;
+      dlqNoticeEl.textContent = emptyDlqCopy(state.currentDlqScope);
+    } else if (groups.size === 0) {
+      dlqNoticeEl.hidden = false;
+      dlqNoticeEl.textContent = "没有符合搜索的记录";
+    } else {
+      dlqNoticeEl.hidden = true;
+      dlqNoticeEl.textContent = "";
+    }
   }
-  let matched = null;
-  for (const [key, group] of groups) {
+  for (const [, group] of groups) {
     group.sort((a, b) => stepRank(a.type) - stepRank(b.type));
-    if (key === state.selectedFailureKey) matched = group;
-    listEl.append(createFailureListItem(key, group));
+    dlqListEl.append(createFailureLetter(group));
   }
-  if (matched) renderFailureDetail(matched);
-  else if (groups.size > 0 && window.matchMedia("(min-width: 901px)").matches) {
-    const first = groups.entries().next().value;
-    if (first) selectFailure(first[0], first[1], { keepListOnNarrow: true });
-  } else {
-    clearFailureDetail();
-  }
-}
-
-export function createFailureListItem(key, jobs) {
-  const first = jobs[0] || {};
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = "mail-item no-gutter";
-  card.dataset.failureKey = key;
-  if (key === state.selectedFailureKey) card.classList.add("selected");
-  const line1 = document.createElement("div");
-  line1.className = "item-line1";
-  const subject = document.createElement("span");
-  subject.className = "item-from";
-  subject.textContent = first.messageSubject || "（无主题）";
-  const time = document.createElement("span");
-  time.className = "item-time";
-  time.textContent = formatShortTime(first.updatedAt);
-  line1.append(subject, time);
-  const who = document.createElement("p");
-  who.className = "item-subject";
-  const from = first.messageFrom ? formatFrom(first.messageFrom) : "";
-  who.textContent = from || first.messageTo || "地址尚未解析";
-  const steps = document.createElement("p");
-  steps.className = "item-snippet";
-  steps.textContent = jobs.map((job) => STEP_NAMES[job.type] || job.type).join(" · ");
-  card.append(line1, who, steps);
-  card.addEventListener("click", () => selectFailure(key, jobs));
-  return card;
-}
-
-export function selectFailure(key, jobs, options = {}) {
-  state.selectedFailureKey = key;
-  markFailureSelection();
-  renderFailureDetail(jobs);
-  if (!options.keepListOnNarrow) setMobilePane("detail");
-}
-
-export function markFailureSelection() {
-  for (const card of listEl.querySelectorAll(".mail-item")) {
-    card.classList.toggle("selected", card.dataset.failureKey === state.selectedFailureKey);
-  }
-}
-
-export function clearFailureDetail() {
-  state.selectedFailureKey = "";
-  if (failureDetailEl) {
-    failureDetailEl.replaceChildren();
-    failureDetailEl.hidden = true;
-  }
-  if (dlqEmptyEl) dlqEmptyEl.hidden = false;
-}
-
-export function renderFailureDetail(jobs) {
-  if (!failureDetailEl) return;
-  failureDetailEl.replaceChildren(createFailureLetter(jobs));
-  failureDetailEl.hidden = false;
-  if (dlqEmptyEl) dlqEmptyEl.hidden = true;
-  markFailureSelection();
 }
 
 export function jobMatches(job, needle) {
@@ -163,9 +125,9 @@ export function jobMatches(job, needle) {
 
 export function emptyDlqCopy(scope) {
   if (scope === "stopped") return "没有已经放弃的步骤";
-  if (scope === "retrying") return "没有还在等的步骤";
+  if (scope === "retrying") return "没有还在等待重试的步骤";
   if (scope === "dismissed") return "没有放过的步骤";
-  return "没有要处理的任务";
+  return "当前没有需要处理的失败任务";
 }
 
 export function stepRank(type) {
@@ -199,7 +161,7 @@ export function createFailureLetter(jobs) {
   if (stopped.length > 1 && first.messageId) {
     const retryLetter = document.createElement("button");
     retryLetter.type = "button";
-    retryLetter.className = "btn-fit";
+    retryLetter.className = "btn-sm btn-accent-soft";
     retryLetter.textContent = "整封重试";
     retryLetter.addEventListener("click", () => void retryMessage(first.messageId));
     head.append(retryLetter);
@@ -227,10 +189,10 @@ export function createFailureStep(job) {
   const error = document.createElement("p");
   error.className = "step-error";
   error.textContent = job.lastError || "没有错误说明";
-  const state = document.createElement("p");
-  state.className = "muted";
-  state.textContent = stepState(job);
-  copy.append(name, error, state);
+  const statusLine = document.createElement("p");
+  statusLine.className = "muted";
+  statusLine.textContent = stepState(job);
+  copy.append(name, error, statusLine);
 
   const actions = document.createElement("div");
   actions.className = "step-actions";
@@ -238,15 +200,14 @@ export function createFailureStep(job) {
   if (stopped) {
     const retry = document.createElement("button");
     retry.type = "button";
-    retry.className = "btn-fit";
+    retry.className = "btn-sm btn-accent-soft";
     retry.textContent = "再试一次";
     retry.addEventListener("click", () => void retrySingleJob(job.id));
     actions.append(retry);
-  }
-  if (stopped) {
+
     const dismiss = document.createElement("button");
     dismiss.type = "button";
-    dismiss.className = "btn-fit ghost";
+    dismiss.className = "btn-sm";
     dismiss.textContent = "放过";
     dismiss.addEventListener("click", () => void dismissJob(job.id));
     actions.append(dismiss);
@@ -254,7 +215,7 @@ export function createFailureStep(job) {
   if (job.lastError) {
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
-    copyBtn.className = "btn-fit ghost";
+    copyBtn.className = "btn-sm btn-ghost";
     copyBtn.textContent = "复制错误";
     copyBtn.addEventListener("click", () => void copyText(job.lastError));
     actions.append(copyBtn);
@@ -270,11 +231,11 @@ export function stepState(job) {
   if (job.status === "dead" || job.status === "failed") {
     return `已放弃 · 试了 ${job.attempts}/${job.maxAttempts} 次${when}`;
   }
-  if (job.status === "running") return "正在跑";
+  if (job.status === "running") return "正在执行";
   if (job.status === "queued" && job.runAfter) {
-    return `还会再试 · 下次 ${formatFullTime(job.runAfter)}`;
+    return `等待重试 · 下次 ${formatFullTime(job.runAfter)}`;
   }
-  return "还会再试";
+  return "等待重试";
 }
 
 export async function openFailedMail(id) {
@@ -340,7 +301,8 @@ export async function updateDlqBadge() {
       running: res.running || 0,
     };
     syncAccountHubDlq(state.failureCounts);
-    if (state.currentView === "dlq") paintDlqCounts(res);
+    syncSettingsDlqBadge();
+    if (dlqSectionOpen()) paintDlqCounts(res);
   } catch {
     // ignore
   }

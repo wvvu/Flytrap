@@ -83,14 +83,16 @@ export const AUDIT_ACTION_NAMES = {
 };
 
 export const SETTING_SECTIONS = [
-  { id: "users", label: "成员与权限", hint: "独立账号、邮箱分配、发信配额", adminOnly: true },
-  { id: "my-mailboxes", label: "专属邮箱", hint: "已分配邮箱规则与每日发信额度", memberOnly: true },
-  { id: "domains", label: "域名与发信", hint: "收信、短名、签名", adminOnly: true },
-  { id: "people", label: "地址与黑名单", hint: "备注、称呼、拦截", adminOnly: false },
-  { id: "remind", label: "个人提醒", hint: "标签、阈值、Webhook", adminOnly: false },
-  { id: "classify", label: "分拣与提醒", hint: "模型、提示词、推送", adminOnly: true },
-  { id: "status", label: "状态与日志", hint: "概况、失败、日志", adminOnly: true },
-  { id: "account", label: "界面与账号", hint: "名称、资料、密码", adminOnly: false },
+  { id: "my-mailboxes", group: "个人", label: "专属邮箱", memberOnly: true },
+  { id: "account", group: "个人", label: "账号与安全", adminOnly: false },
+  { id: "remind", group: "个人", label: "个人提醒", adminOnly: false },
+  { id: "users", group: "邮局管理", label: "成员与权限", adminOnly: true },
+  { id: "domains", group: "邮局管理", label: "域名与发信", adminOnly: true },
+  { id: "people", group: "邮局管理", label: "地址与黑名单", adminOnly: false },
+  { id: "names", group: "邮局管理", label: "界面名称", adminOnly: true },
+  { id: "classify", group: "系统", label: "AI 分拣与推送", adminOnly: true },
+  { id: "dlq", group: "系统", label: "失败队列", adminOnly: true },
+  { id: "status", group: "系统", label: "概况与日志", adminOnly: true },
 ];
 
 export const LAST_FROM_KEY = "mail_last_from";

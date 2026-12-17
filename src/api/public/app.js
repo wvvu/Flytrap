@@ -25,6 +25,7 @@ import {
   dlqRefreshBtn,
   domainFilterSelect,
   emptyTrashBtn,
+  exitSettingsBtn,
   filterSelect,
   hubGotoDlqBtn,
   mailDetailEl,
@@ -45,6 +46,7 @@ import {
   openShortcutsBtn,
   promoBtn,
   btnStarDetail,
+  settingsThemeBtn,
   starredFilterBtn,
   queryInput,
   railComposeBtn,
@@ -59,6 +61,7 @@ import {
   themeBtn,
   trashQueryInput,
   trashRefreshBtn,
+  userCreateModal,
   usersQueryInput,
   usersRefreshBtn,
 } from "./dom.js";
@@ -114,33 +117,34 @@ import {
 import { loadDlqJobs, openFailedMail, renderFailureGroups, retryAllDead, updateDlqBadge } from "./dlq-view.js";
 import {
   addBlocked,
-  addChannelCard,
-  addDomain,
   addSenderRow,
-  enqueueAi,
-  generateDkim,
   labelName,
-  loadLogs,
-  saveAttemptSettings,
-  saveCurrentPrompt,
   saveMailbox,
   saveNameSettings,
+  syncNamesSave,
+} from "./settings-names.js";
+import { addDomain, generateDkim } from "./settings-domains.js";
+import {
+  addChannelCard,
+  enqueueAi,
+  saveAttemptSettings,
+  saveCurrentPrompt,
   saveNotifySettings,
   savePersonalNotifySettings,
   syncAttemptSave,
-  syncNamesSave,
   syncNotifySave,
   syncPersonalNotifySave,
   syncPromptSave,
-} from "./settings-view.js";
+} from "./settings-ai.js";
+import { loadLogs } from "./settings-view.js";
 import {
-  closeCreateUserCard,
+  closeCreateUserModal,
   copyCreatedCredentials,
   fillCreateRandomPassword,
   loadUsersPage,
+  openCreateUserModal,
   renderUsersStream,
   submitCreateUser,
-  toggleCreateUserCard,
 } from "./users-view.js";
 import {
   cancelReplyLink,
@@ -232,6 +236,8 @@ navSpamBtn?.addEventListener("click", () => void switchNav("spam"));
 navTrashBtn?.addEventListener("click", () => void switchNav("trash"));
 navUsersBtn?.addEventListener("click", () => void switchNav("users"));
 navSettingsBtn?.addEventListener("click", () => void switchNav("settings"));
+exitSettingsBtn?.addEventListener("click", () => void switchNav(state.lastMailView || "inbox"));
+settingsThemeBtn?.addEventListener("click", () => toggleTheme());
 
 // 列表头与过滤器事件
 refreshBtn?.addEventListener("click", () => void reloadMessages());
@@ -285,12 +291,37 @@ btnDeleteMail?.addEventListener("click", () => void handleDeleteMail());
 btnExpandPreview?.addEventListener("click", () => toggleSandboxExpand());
 
 backListBtn?.addEventListener("click", () => setMobilePane("list"));
-document.querySelector("#btn-back-dlq")?.addEventListener("click", () => setMobilePane("list"));
-document.querySelector("#btn-back-settings")?.addEventListener("click", () => setMobilePane("list"));
 
-// 成员管理页事件
-newUserBtn?.addEventListener("click", () => toggleCreateUserCard());
-document.querySelector("#btn-uc-cancel")?.addEventListener("click", () => closeCreateUserCard());
+// 设置页内部分段 Tab（地址与黑名单、AI 分拣与推送）
+document.querySelector("#people-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target instanceof Element ? e.target.closest("button[data-ptab]") : null;
+  if (!btn) return;
+  const target = btn.getAttribute("data-ptab");
+  document.querySelectorAll("#people-tabs .seg-tab").forEach((t) => t.classList.toggle("active", t === btn));
+  for (const id of ["mailboxes", "senders", "blocklist"]) {
+    const panel = document.querySelector("#ptab-" + id);
+    if (panel) panel.hidden = id !== target;
+  }
+});
+
+document.querySelector("#classify-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target instanceof Element ? e.target.closest("button[data-ctab]") : null;
+  if (!btn) return;
+  const target = btn.getAttribute("data-ctab");
+  document.querySelectorAll("#classify-tabs .seg-tab").forEach((t) => t.classList.toggle("active", t === btn));
+  for (const id of ["channels", "prompt", "notify"]) {
+    const panel = document.querySelector("#ctab-" + id);
+    if (panel) panel.hidden = id !== target;
+  }
+});
+
+// 成员管理页事件与新建弹窗
+newUserBtn?.addEventListener("click", () => openCreateUserModal());
+document.querySelector("#btn-uc-cancel")?.addEventListener("click", () => closeCreateUserModal());
+document.querySelector("#btn-uc-close-foot")?.addEventListener("click", () => closeCreateUserModal());
+userCreateModal?.addEventListener("click", (e) => {
+  if (e.target === userCreateModal) closeCreateUserModal();
+});
 usersRefreshBtn?.addEventListener("click", () => void loadUsersPage());
 document.querySelector("#users-search-form")?.addEventListener("submit", (e) => e.preventDefault());
 usersQueryInput?.addEventListener("input", () => {
@@ -576,7 +607,7 @@ function activeSearchInput() {
   if (state.currentView === "inbox" || state.currentView === "spam") return queryInput;
   if (state.currentView === "trash") return trashQueryInput;
   if (state.currentView === "send") return document.querySelector("#send-q");
-  if (state.currentView === "dlq") return document.querySelector("#dlq-q");
+  if (state.currentView === "settings" && state.currentSettingsSection === "dlq") return document.querySelector("#dlq-q");
   if (state.currentView === "settings" && state.currentSettingsSection === "users") return usersQueryInput;
   return null;
 }
@@ -608,6 +639,11 @@ window.addEventListener("keydown", (e) => {
     if (shortcutsModal && !shortcutsModal.hidden) {
       e.preventDefault();
       toggleShortcutsModal(false);
+      return;
+    }
+    if (userCreateModal && !userCreateModal.hidden) {
+      e.preventDefault();
+      closeCreateUserModal();
       return;
     }
     if (accountModal && !accountModal.hidden) {
@@ -653,6 +689,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (shortcutsModal && !shortcutsModal.hidden) return;
+  if (userCreateModal && !userCreateModal.hidden) return;
   if (accountModal && !accountModal.hidden) return;
 
   if (e.key === "/") {
@@ -701,7 +738,7 @@ window.addEventListener("keydown", (e) => {
     if (key === "j") navigateSent(1);
     else if (key === "k") navigateSent(-1);
     else if (key === "r") void loadSendPage();
-  } else if (state.currentView === "dlq" && key === "r") {
+  } else if (state.currentView === "settings" && state.currentSettingsSection === "dlq" && key === "r") {
     void loadDlqJobs();
   } else if (state.currentView === "settings" && state.currentSettingsSection === "users" && key === "r") {
     void loadUsersPage();

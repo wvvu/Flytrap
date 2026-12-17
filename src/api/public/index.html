@@ -25,6 +25,9 @@
     <link rel="modulepreload" href="/auth.js">
     <link rel="modulepreload" href="/mail-view.js">
     <link rel="modulepreload" href="/dlq-view.js">
+    <link rel="modulepreload" href="/settings-names.js">
+    <link rel="modulepreload" href="/settings-domains.js">
+    <link rel="modulepreload" href="/settings-ai.js">
     <link rel="modulepreload" href="/settings-view.js">
     <link rel="modulepreload" href="/users-view.js">
     <link rel="modulepreload" href="/send-view.js">
@@ -225,37 +228,7 @@
           </form>
         </div>
 
-        <!-- 处理失败头部 -->
-        <div id="stream-dlq-header" class="stream-header" hidden>
-          <div class="stream-title-row">
-            <h2>处理失败</h2>
-            <div class="stream-actions">
-              <button type="button" id="btn-retry-all" class="btn-sm">全部再试</button>
-              <button type="button" id="btn-dlq-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
-            </div>
-          </div>
-          <form id="dlq-search" class="search-box">
-            <input id="dlq-q" type="search" maxlength="200" placeholder="搜索主题、地址或错误 ( / )" autocomplete="off">
-          </form>
-          <div class="pills-scroll" id="dlq-pills">
-            <button type="button" class="pill active" data-dlq-status="open">要处理</button>
-            <button type="button" class="pill" data-dlq-status="stopped">已放弃</button>
-            <button type="button" class="pill" data-dlq-status="retrying">还会再试</button>
-            <button type="button" class="pill" data-dlq-status="dismissed">已放过</button>
-          </div>
-          <p id="dlq-summary" class="stream-subtitle">按邮件排列。停止的步骤可以重试或放过。</p>
-        </div>
-
-        <!-- 设置头部 -->
-        <div id="stream-settings-header" class="stream-header" hidden>
-          <div class="stream-title-row">
-            <h2 id="settings-stream-heading">设置</h2>
-            <span id="settings-version" class="version-foot"></span>
-          </div>
-        </div>
-
         <p id="notice" class="stream-notice" role="status"></p>
-        <p id="dlq-notice" class="stream-notice" role="status" hidden></p>
 
         <!-- 列表容器 -->
         <div id="list" class="item-list"></div>
@@ -401,366 +374,428 @@
           </article>
         </section>
 
-        <!-- 处理失败视图 -->
-        <section id="view-dlq" class="workspace-view" hidden>
-          <button type="button" id="btn-back-dlq" class="btn-sm mobile-back">← 返回列表</button>
-          <div id="dlq-empty" class="empty-state">
-            <div class="empty-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"></use></svg></div>
-            <h3>处理失败</h3>
-            <p>从左侧选择一条记录。</p>
-          </div>
-          <div id="failure-detail" class="page-scroll" hidden></div>
-        </section>
-
-        <!-- 设置视图 -->
+        <!-- 独立设置中心 -->
         <section id="view-settings" class="workspace-view" hidden>
-          <div class="page-scroll">
-            <button type="button" id="btn-back-settings" class="btn-sm mobile-back">← 返回列表</button>
-
-            <section class="block" id="set-users" data-group="users" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>成员与权限</h2>
-                  <p class="muted">管理独立登录账号、邮箱路由与每日发信额度。</p>
-                </div>
-                <div class="page-tools">
-                  <button type="button" id="btn-new-user" class="btn-sm btn-accent-soft">新建账号</button>
-                  <button type="button" id="btn-users-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
-                </div>
+          <div class="settings-shell">
+            <aside class="settings-sidebar" aria-label="设置导航">
+              <button type="button" id="btn-exit-settings" class="settings-back-btn">← 返回邮箱</button>
+              <nav id="settings-nav" class="settings-nav"></nav>
+              <div class="settings-sidebar-foot">
+                <span id="settings-version" class="version-foot"></span>
+                <button type="button" id="btn-settings-theme" class="btn-sm btn-ghost">切换浅色</button>
               </div>
-              <form id="users-search-form" class="search-box">
-                <input id="users-q" type="search" maxlength="128" placeholder="搜索账号、名称或邮箱" autocomplete="off">
-              </form>
-              <p id="users-list-note" class="muted" hidden></p>
-              <div id="users-cards-host" class="users-cards-host"></div>
-            </section>
+            </aside>
 
-            <section class="block" id="set-my-mailboxes" data-group="my-mailboxes" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>专属邮箱与发信额度</h2>
-                  <p class="muted" id="member-quota-line">只显示分到这个账号的邮箱和今日发信额度。</p>
-                </div>
-              </div>
-              <div id="member-allocations-host"></div>
-            </section>
+            <div class="settings-content">
+              <div class="settings-inner">
 
-            <section class="block" id="user-create-card" data-group="users" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>开通独立账号</h2>
-                  <p class="muted">创建独立登录凭证并分配收发邮箱权限。</p>
-                </div>
-                <button type="button" id="btn-uc-cancel" class="btn-sm btn-ghost">收起</button>
-              </div>
-              <form id="user-create-form" class="send-form">
-                <div class="form-grid-2">
-                  <label class="form-field">
-                    <span class="form-label">登录账号</span>
-                    <input id="uc-username" maxlength="128" autocomplete="off" required placeholder="如 alice 或 alice@example.com">
-                  </label>
-                  <label class="form-field">
-                    <span class="form-label">显示名称</span>
-                    <input id="uc-display-name" maxlength="40" autocomplete="off" placeholder="对外发信默认称呼，可空">
-                  </label>
-                </div>
-                <label class="form-field">
-                  <span class="form-label">初始密码</span>
-                  <div class="inline-row inline-row-nowrap">
-                    <input id="uc-password" type="text" maxlength="200" autocomplete="off" required placeholder="至少 8 位">
-                    <button type="button" id="btn-uc-gen-pass" class="btn-fit ghost">随机生成</button>
+                <!-- 专属邮箱（普通成员） -->
+                <section class="settings-page" data-page="my-mailboxes" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>专属邮箱</h1>
+                      <p class="muted" id="member-quota-line">查看当前账号已分配邮箱与今日发信额度。</p>
+                    </div>
+                  </header>
+                  <div id="member-allocations-host" class="setting-list"></div>
+                </section>
+
+                <!-- 账号与安全 -->
+                <section class="settings-page" data-page="account" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>账号与安全</h1>
+                      <p class="muted" id="profile-account-line">管理默认发件称呼、密保邮箱与登录密码。</p>
+                    </div>
+                    <button type="button" id="btn-save-profile" class="btn-fit">保存资料</button>
+                  </header>
+                  <div class="setting-list">
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">显示名称</div>
+                        <div class="setting-desc">对外发信时的默认发件人称呼。</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="profile-display-name" maxlength="40" autocomplete="off" placeholder="可空">
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">密保邮箱</div>
+                        <div class="setting-desc">忘记密码时用于接收 6 位验证码。</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="profile-recovery-email" maxlength="254" autocomplete="off" placeholder="可空">
+                      </div>
+                    </div>
                   </div>
-                </label>
-                <div class="form-grid-2">
-                  <label class="form-field">
-                    <span class="form-label">权限角色</span>
-                    <select id="uc-role">
-                      <option value="member" selected>普通成员（仅限所配邮箱）</option>
-                      <option value="admin">管理员（全站权限）</option>
+
+                  <div class="section-heading">
+                    <h3>登录密码</h3>
+                    <button type="button" id="btn-save-password" class="btn-sm">更新密码</button>
+                  </div>
+                  <div class="setting-list">
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">当前密码</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="password-current" type="password" placeholder="输入当前密码" autocomplete="current-password">
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">新密码</div>
+                        <div class="setting-desc">长度不少于 8 位。</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="password-next" type="password" placeholder="输入新密码" maxlength="200" autocomplete="new-password">
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- 个人提醒 -->
+                <section class="settings-page" data-page="remind" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>个人提醒</h1>
+                      <p class="muted">命中所选分类与置信度时，推送到个人 Bark 或 Webhook。</p>
+                    </div>
+                    <button type="button" id="btn-save-personal-notify" class="btn-fit" disabled>保存</button>
+                  </header>
+                  <div class="setting-list">
+                    <div class="setting-row is-stack">
+                      <div class="setting-copy">
+                        <div class="setting-name">触发分类</div>
+                        <div class="setting-desc">仅勾选的分类会发送提醒。</div>
+                      </div>
+                      <div class="chk-row" id="personal-notify-labels"></div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">最低置信度</div>
+                        <div class="setting-desc">取值 0 到 1 之间。</div>
+                      </div>
+                      <div class="setting-control is-auto">
+                        <input id="personal-notify-confidence" class="field-narrow" inputmode="decimal" autocomplete="off">
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">推送地址</div>
+                        <div class="setting-desc">留空则关闭个人推送。</div>
+                      </div>
+                      <div class="setting-control is-wide">
+                        <input id="personal-webhook-url" maxlength="500" autocomplete="off" placeholder="https://api.day.app/Key 或 Webhook 地址">
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">推送格式</div>
+                      </div>
+                      <div class="setting-control">
+                        <select id="personal-webhook-format">
+                          <option value="auto" selected>自动识别（api.day.app 走 Bark）</option>
+                          <option value="bark">Bark（支持自建 Bark 域名）</option>
+                          <option value="json">通用 Webhook JSON</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">Bearer 令牌</div>
+                        <div class="setting-desc">可选请求鉴权头。</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="personal-webhook-bearer" type="password" maxlength="512" autocomplete="off" placeholder="可选；留空不修改">
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- 成员与权限（列表 <-> 二级详情钻取） -->
+                <section class="settings-page" data-page="users" hidden>
+                  <div id="users-list-view">
+                    <header class="settings-head">
+                      <div>
+                        <h1>成员与权限</h1>
+                        <p class="muted">管理独立登录账号、邮箱路由与每日发信额度。</p>
+                      </div>
+                      <div class="page-tools">
+                        <button type="button" id="btn-new-user" class="btn-fit">新建账号</button>
+                        <button type="button" id="btn-users-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
+                      </div>
+                    </header>
+                    <form id="users-search-form" class="toolbar-row">
+                      <input id="users-q" type="search" maxlength="128" placeholder="搜索账号、名称或邮箱" autocomplete="off">
+                    </form>
+                    <p id="users-list-note" class="muted" hidden></p>
+                    <div id="users-cards-host" class="setting-list"></div>
+                  </div>
+
+                  <div id="user-detail-wrap" hidden></div>
+                </section>
+
+                <!-- 域名与发信 -->
+                <section class="settings-page" data-page="domains" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>域名与发信</h1>
+                      <p class="muted">已收域名上的任意前缀自动入库；添加 DKIM DNS 记录后发信自动签名。</p>
+                    </div>
+                  </header>
+                  <div class="toolbar-row">
+                    <input id="domain-add" placeholder="添加收信域名，如 example.com" autocomplete="off" style="max-width:300px">
+                    <button type="button" id="btn-add-domain" class="btn-fit">添加域名</button>
+                    <select id="dkim-alg" class="field-select-fit" title="新建密钥算法" style="margin-left:auto">
+                      <option value="rsa">DKIM: RSA 2048</option>
+                      <option value="ed25519">DKIM: Ed25519</option>
                     </select>
-                  </label>
-                  <label class="form-field">
-                    <span class="form-label">每日发信上限</span>
-                    <input id="uc-quota" inputmode="numeric" value="100" autocomplete="off">
-                  </label>
-                </div>
-                <label class="form-field">
-                  <span class="form-label">密保邮箱</span>
-                  <input id="uc-recovery" maxlength="254" autocomplete="off" placeholder="用于自助接收重置验证码，可空">
-                </label>
-                <div class="form-field">
-                  <label class="form-label" for="uc-mb-local">首配邮箱</label>
-                  <div class="inline-row inline-row-nowrap">
-                    <input id="uc-mb-local" class="field-narrow" maxlength="64" autocomplete="off" placeholder="前缀或 *">
-                    <span class="muted">@</span>
-                    <select id="uc-mb-domain"></select>
                   </div>
-                  <p class="field-help">支持精确邮箱（含 +tag）、前缀通配（字面起首）或填 * 整域接管；可留空稍后分配。</p>
-                </div>
-                <label class="form-field">
-                  <span class="form-label">备注</span>
-                  <input id="uc-notes" maxlength="500" autocomplete="off" placeholder="管理备注，可空">
-                </label>
-                <p id="uc-form-error" class="form-error" role="alert" hidden></p>
-                <div class="inline-row">
-                  <button type="submit" id="btn-uc-submit" class="btn-fit">创建账号</button>
-                </div>
-              </form>
-              <div id="uc-credential-box" class="credential-box" hidden>
-                <p class="muted">账号已就绪，可一键复制登录信息发送给对方：</p>
-                <pre id="uc-credential-text" class="dkim-txt"></pre>
-                <div class="inline-row">
-                  <button type="button" id="btn-copy-credentials" class="btn-fit">复制开户凭证</button>
-                </div>
-              </div>
-            </section>
+                  <div id="domain-cards" class="domain-cards"></div>
+                  <div class="section-title">仅为外部域名生成 DKIM</div>
+                  <div class="setting-list">
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">外部发信域名</div>
+                        <div class="setting-desc">输入域名后按回车直接生成密钥，不加入收信列表。</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="dkim-domain" placeholder="输入域名按回车" autocomplete="off" maxlength="253">
+                      </div>
+                    </div>
+                  </div>
+                </section>
 
-            <div id="user-detail-wrap" class="user-detail-stack" data-group="users" hidden></div>
+                <!-- 地址与黑名单 -->
+                <section class="settings-page" data-page="people" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>地址与黑名单</h1>
+                      <p class="muted" id="mailboxes-lead">维护收件地址备注、发件人显示称呼与黑名单。</p>
+                    </div>
+                  </header>
 
-            <section class="block" id="set-names" data-group="account" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>界面</h2>
-                  <p class="muted">只改显示名。分类代号不变，模型与提醒仍按代号判断。</p>
-                </div>
-                <button type="button" id="btn-save-names" class="btn-fit" disabled>保存</button>
-              </div>
-              <label class="name-row">
-                <span class="name-key">面板</span>
-                <input id="panel-title" maxlength="40" autocomplete="off" placeholder="邮箱">
-              </label>
-              <h3 class="field-title">分类</h3>
-              <div id="label-names" class="name-grid"></div>
-            </section>
+                  <div class="seg-tabs" id="people-tabs">
+                    <button type="button" class="seg-tab active" data-ptab="mailboxes">收件地址</button>
+                    <button type="button" class="seg-tab" data-ptab="senders">发件人称呼</button>
+                    <button type="button" class="seg-tab" data-ptab="blocklist">黑名单</button>
+                  </div>
 
-            <section class="block" id="set-model" data-group="classify" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>模型通道</h2>
-                  <p class="muted">按从上到下顺序优先使用；主通道全部密钥冷却或出错时自动切换下一条。点「试」可在服务端实测连通与延迟。</p>
-                </div>
-                <button type="button" id="btn-add-channel" class="btn-fit">添加通道</button>
-              </div>
-              <div class="model-switch">
-                <label class="chk"><input id="ai-enabled" type="checkbox" checked> 启用分拣</label>
-                <label class="thinking-pair">
-                  <span class="muted">思考</span>
-                  <select id="ai-thinking">
-                    <option value="off">关</option>
-                    <option value="low" selected>低</option>
-                    <option value="medium">中</option>
-                    <option value="high">高</option>
-                  </select>
-                </label>
-              </div>
-              <p class="muted">关掉之后不再调用模型，已经收下的信仍在。思考等级只对 Gemini 原生通道生效。改动后自动保存。</p>
-              <div id="channel-list" class="channel-list"></div>
-            </section>
+                  <div id="ptab-mailboxes">
+                    <form id="mailbox-form" class="toolbar-row">
+                      <input id="mb-localpart" class="field-narrow" placeholder="前缀" required autocomplete="off">
+                      <input id="mb-domain" placeholder="域名" required autocomplete="off" style="max-width:170px">
+                      <input id="mb-name" placeholder="显示名称，可空" maxlength="40" autocomplete="off" style="max-width:150px">
+                      <input id="mb-notes" placeholder="备注，可空" autocomplete="off" style="flex:1;min-width:120px">
+                      <button type="submit" class="btn-fit">保存</button>
+                    </form>
+                    <table id="mailboxes-table" class="data-table">
+                      <thead>
+                        <tr>
+                          <th>地址</th>
+                          <th>名称</th>
+                          <th>备注</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody id="mailboxes-tbody"></tbody>
+                    </table>
+                  </div>
 
-            <section class="block" id="set-prompt" data-group="classify" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>分拣</h2>
-                  <p class="muted" id="ai-status-line">模型</p>
-                </div>
-                <button type="button" id="btn-save-prompt" class="btn-fit" disabled>保存</button>
-              </div>
-              <textarea id="prompt-editor" rows="14" class="code-editor" spellcheck="false"></textarea>
-              <p class="muted">保存后，新邮件按这份提示词分类。已经分过的，打开邮件后再点「重分类」。</p>
-            </section>
+                  <div id="ptab-senders" hidden>
+                    <div class="toolbar-row">
+                      <input id="sender-address" placeholder="发件地址" autocomplete="off" maxlength="254" style="max-width:260px">
+                      <input id="sender-name" placeholder="显示名称" maxlength="40" autocomplete="off" style="max-width:200px">
+                      <button type="button" id="btn-add-sender" class="btn-fit">添加</button>
+                    </div>
+                    <div id="sender-names" class="setting-list"></div>
+                    <p id="sender-empty" class="empty-inline">还没有自定义发件人称呼。</p>
+                  </div>
 
-            <section class="block" id="set-notify" data-group="classify" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>提醒</h2>
-                  <p class="muted">只有勾上的分类才推送。默认只推正常来信。</p>
-                </div>
-                <button type="button" id="btn-save-notify" class="btn-fit" disabled>保存</button>
-              </div>
-              <div class="chk-row" id="notify-labels"></div>
-              <div class="inline-row">
-                <span class="muted">置信至少</span>
-                <input id="notify-confidence" class="field-narrow" inputmode="decimal" autocomplete="off">
-                <span class="muted" id="notify-channels"></span>
-              </div>
-            </section>
+                  <div id="ptab-blocklist" hidden>
+                    <div class="toolbar-row">
+                      <input id="block-add" placeholder="输入发件地址加入黑名单" autocomplete="off" maxlength="254" style="max-width:300px">
+                      <button type="button" id="btn-add-block" class="btn-fit">添加</button>
+                    </div>
+                    <div id="block-list" class="setting-list"></div>
+                    <p id="block-empty" class="empty-inline">黑名单为空。</p>
+                  </div>
+                </section>
 
-            <section class="block" id="set-personal-notify" data-group="remind" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>个人提醒</h2>
-                  <p class="muted">勾上的分类达到置信度时，推到当前账号的 Webhook。打开链接仍回到这封信。</p>
-                </div>
-                <button type="button" id="btn-save-personal-notify" class="btn-fit" disabled>保存</button>
-              </div>
-              <div class="chk-row" id="personal-notify-labels"></div>
-              <div class="inline-row">
-                <span class="muted">置信至少</span>
-                <input id="personal-notify-confidence" class="field-narrow" inputmode="decimal" autocomplete="off">
-              </div>
-              <div class="send-form">
-                <label class="name-row">
-                  <span class="name-key">推送地址</span>
-                  <input id="personal-webhook-url" maxlength="500" autocomplete="off" placeholder="https://api.day.app/Key 或 Webhook 地址，留空不推">
-                </label>
-                <label class="name-row">
-                  <span class="name-key">推送格式</span>
-                  <select id="personal-webhook-format">
-                    <option value="auto" selected>自动识别（api.day.app 走 Bark）</option>
-                    <option value="bark">Bark（支持自建 Bark 域名）</option>
-                    <option value="json">通用 Webhook JSON</option>
-                  </select>
-                </label>
-                <label class="name-row">
-                  <span class="name-key">Bearer</span>
-                  <input id="personal-webhook-bearer" type="password" maxlength="512" autocomplete="off" placeholder="可选；留空则保持现有令牌">
-                </label>
-              </div>
-            </section>
+                <!-- 界面名称（管理员） -->
+                <section class="settings-page" data-page="names" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>界面名称</h1>
+                      <p class="muted">自定义面板标题与分类显示名，底层分类代号不变。</p>
+                    </div>
+                    <button type="button" id="btn-save-names" class="btn-fit" disabled>保存</button>
+                  </header>
+                  <div class="setting-list">
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">面板标题</div>
+                        <div class="setting-desc">显示在浏览器标签页前缀。</div>
+                      </div>
+                      <div class="setting-control">
+                        <input id="panel-title" maxlength="40" autocomplete="off" placeholder="邮箱">
+                      </div>
+                    </div>
+                  </div>
+                  <div class="section-title">分类显示名称</div>
+                  <div id="label-names" class="setting-list"></div>
+                </section>
 
-            <section class="block" id="set-domains" data-group="domains" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>域名与发信</h2>
-                  <p class="muted">这些域名上的任何前缀都会收下。短名出现在收件地址后面。密钥写进 DNS 后，发出的信才会签名。没有记录时照常发信。</p>
-                </div>
-              </div>
-              <div id="domain-cards" class="domain-cards"></div>
-              <div class="inline-row">
-                <input id="domain-add" placeholder="添加收信域名" autocomplete="off">
-                <button type="button" id="btn-add-domain" class="btn-fit">添加</button>
-              </div>
-              <div class="inline-row">
-                <input id="dkim-domain" placeholder="只生成密钥的域名" autocomplete="off" maxlength="253">
-                <select id="dkim-alg" title="算法">
-                  <option value="rsa">RSA 2048</option>
-                  <option value="ed25519">Ed25519</option>
-                </select>
-              </div>
-              <p class="muted">上面的域名按回车也会生成密钥。已经在收信的域名，用每张卡片上的「生成密钥」。</p>
-            </section>
+                <!-- AI 分拣与推送 -->
+                <section class="settings-page" data-page="classify" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>AI 分拣与推送</h1>
+                      <p class="muted" id="ai-status-line">配置模型通道、分拣提示词与全局提醒策略。</p>
+                    </div>
+                  </header>
 
-            <section class="block" id="set-mailboxes" data-group="people" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>地址</h2>
-                  <p class="muted" id="mailboxes-lead">为收件地址填写发件显示名称和备注。没有备注并不表示该地址未知。</p>
-                </div>
-              </div>
-              <form id="mailbox-form" class="inline-row">
-                <input id="mb-domain" placeholder="域名" required autocomplete="off">
-                <input id="mb-localpart" class="field-narrow" placeholder="前缀" required autocomplete="off">
-                <input id="mb-name" placeholder="名称，可空" maxlength="40" autocomplete="off">
-                <input id="mb-notes" placeholder="备注，可空" autocomplete="off">
-                <button type="submit" class="btn-fit">保存</button>
-              </form>
-              <table id="mailboxes-table" class="data-table">
-                <thead>
-                  <tr>
-                    <th>地址</th>
-                    <th>名称</th>
-                    <th>备注</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="mailboxes-tbody"></tbody>
-              </table>
-            </section>
+                  <div class="setting-list">
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">启用自动分拣</div>
+                        <div class="setting-desc">关闭后不再调用模型，新来信直接进入收件箱。</div>
+                      </div>
+                      <div class="setting-control is-auto">
+                        <label class="toggle-switch">
+                          <input id="ai-enabled" type="checkbox" checked>
+                          <span class="toggle-slider"></span>
+                        </label>
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">思考等级</div>
+                        <div class="setting-desc">仅对 Gemini 原生通道生效。</div>
+                      </div>
+                      <div class="setting-control is-auto">
+                        <select id="ai-thinking" class="field-select-fit">
+                          <option value="off">关</option>
+                          <option value="low" selected>低</option>
+                          <option value="medium">中</option>
+                          <option value="high">高</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
 
-            <section class="block" id="set-senders" data-group="people" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>发件人称呼</h2>
-                  <p class="muted">列表里的发件地址使用这里的名称。添加、修改和移除会直接保存。</p>
-                </div>
-              </div>
-              <div id="sender-names" class="name-list"></div>
-              <div class="inline-row">
-                <input id="sender-address" placeholder="发件地址" autocomplete="off" maxlength="254">
-                <input id="sender-name" placeholder="名称" maxlength="40" autocomplete="off">
-                <button type="button" id="btn-add-sender" class="btn-fit">添加</button>
-              </div>
-            </section>
+                  <div class="section-heading">
+                    <h3>模型与提示词</h3>
+                    <button type="button" id="btn-add-channel" class="btn-sm btn-accent-soft">添加通道</button>
+                  </div>
 
-            <section class="block" id="set-block" data-group="people" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>黑名单</h2>
-                  <p class="muted">这些发件地址来的新信直接进垃圾桶，不分类，也不提醒。原文仍保留。</p>
-                </div>
-              </div>
-              <div id="block-list" class="domain-list"></div>
-              <p id="block-empty" class="muted">还没有地址。</p>
-              <div class="inline-row">
-                <input id="block-add" placeholder="发件地址" autocomplete="off" maxlength="254">
-                <button type="button" id="btn-add-block" class="btn-fit">添加</button>
-              </div>
-            </section>
+                  <div class="seg-tabs" id="classify-tabs">
+                    <button type="button" class="seg-tab active" data-ctab="channels">模型通道</button>
+                    <button type="button" class="seg-tab" data-ctab="prompt">分拣提示词</button>
+                    <button type="button" class="seg-tab" data-ctab="notify">全局提醒</button>
+                  </div>
 
-            <section class="block" id="set-machine" data-group="status" hidden>
-              <h2>概况</h2>
-              <p class="muted" id="machine-line">在线</p>
-              <div id="stat-cards" class="stats-cards-grid"></div>
-              <h3 class="field-title">近 14 天</h3>
-              <div id="stat-trend" class="trend"></div>
-            </section>
+                  <div id="ctab-channels">
+                    <div id="channel-list" class="channel-list"></div>
+                  </div>
 
-            <section class="block" id="set-jobs" data-group="status" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>失败几次才停</h2>
-                  <p class="muted">只影响之后新进入队列的任务。已经在队列里的任务仍使用原来的次数。</p>
-                </div>
-                <button type="button" id="btn-save-attempts" class="btn-fit" disabled>保存</button>
-              </div>
-              <div class="inline-row">
-                <input id="job-max-attempts" class="field-narrow" inputmode="numeric" autocomplete="off">
-                <span class="muted">次之后不再自动试</span>
-              </div>
-            </section>
+                  <div id="ctab-prompt" hidden>
+                    <textarea id="prompt-editor" rows="14" class="code-editor" spellcheck="false"></textarea>
+                    <div class="setting-actions-bar">
+                      <button type="button" id="btn-save-prompt" class="btn-fit" disabled>保存提示词</button>
+                    </div>
+                  </div>
 
-            <section class="block" id="set-logs" data-group="status" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>日志</h2>
-                  <p class="muted">最近的运行记录，只留在这次进程里。</p>
-                </div>
-                <button type="button" id="btn-refresh-logs" class="btn-fit">刷新</button>
-              </div>
-              <pre id="log-view" class="log-view"></pre>
-            </section>
+                  <div id="ctab-notify" hidden>
+                    <div class="setting-list">
+                      <div class="setting-row is-stack">
+                        <div class="setting-copy">
+                          <div class="setting-name">推送分类</div>
+                          <div class="setting-desc" id="notify-channels">仅勾选的分类会触发全局推送。</div>
+                        </div>
+                        <div class="chk-row" id="notify-labels"></div>
+                      </div>
+                      <div class="setting-row">
+                        <div class="setting-copy">
+                          <div class="setting-name">最低置信度</div>
+                          <div class="setting-desc">取值 0 到 1 之间。</div>
+                        </div>
+                        <div class="setting-control is-auto">
+                          <input id="notify-confidence" class="field-narrow" inputmode="decimal" autocomplete="off">
+                          <button type="button" id="btn-save-notify" class="btn-fit" disabled>保存</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
 
-            <section class="block" id="set-profile" data-group="account" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>资料与密保</h2>
-                  <p class="muted" id="profile-account-line">设置默认发件显示名称与用于找回密码的密保邮箱。</p>
-                </div>
-                <button type="button" id="btn-save-profile" class="btn-fit">保存</button>
-              </div>
-              <label class="name-row">
-                <span class="name-key">显示名称</span>
-                <input id="profile-display-name" maxlength="40" autocomplete="off" placeholder="发信默认称呼，可空">
-              </label>
-              <label class="name-row">
-                <span class="name-key">密保邮箱</span>
-                <input id="profile-recovery-email" maxlength="254" autocomplete="off" placeholder="忘记密码时接收 6 位验证码，可空">
-              </label>
-            </section>
+                <!-- 失败队列（整合原 DLQ 与队列重试上限） -->
+                <section class="settings-page" data-page="dlq" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>失败队列</h1>
+                      <p class="muted" id="dlq-summary">查看后台处理停止或等待重试的任务步骤。</p>
+                    </div>
+                    <div class="page-tools">
+                      <button type="button" id="btn-retry-all" class="btn-fit">全部再试</button>
+                      <button type="button" id="btn-dlq-refresh" class="btn-icon" title="刷新"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
+                    </div>
+                  </header>
 
-            <section class="block" id="set-account" data-group="account" hidden>
-              <div class="block-head">
-                <div>
-                  <h2>登录密码</h2>
-                  <p class="muted">改掉当前账号密码，至少 8 位。</p>
-                </div>
-                <button type="button" id="btn-save-password" class="btn-fit">保存</button>
+                  <div class="setting-list" style="margin-bottom:18px">
+                    <div class="setting-row">
+                      <div class="setting-copy">
+                        <div class="setting-name">自动重试上限</div>
+                        <div class="setting-desc">新任务连续失败达到该次数后停止重试（1–20）。</div>
+                      </div>
+                      <div class="setting-control is-auto">
+                        <input id="job-max-attempts" class="field-narrow" inputmode="numeric" autocomplete="off">
+                        <button type="button" id="btn-save-attempts" class="btn-sm" disabled>保存</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="dlq-toolbar">
+                    <div class="pills-scroll" id="dlq-pills">
+                      <button type="button" class="pill active" data-dlq-status="open">要处理</button>
+                      <button type="button" class="pill" data-dlq-status="stopped">已放弃</button>
+                      <button type="button" class="pill" data-dlq-status="retrying">还会再试</button>
+                      <button type="button" class="pill" data-dlq-status="dismissed">已放过</button>
+                    </div>
+                    <form id="dlq-search">
+                      <input id="dlq-q" type="search" maxlength="200" placeholder="搜索主题、地址或错误" autocomplete="off">
+                    </form>
+                  </div>
+
+                  <p id="dlq-notice" class="empty-inline" role="status" hidden></p>
+                  <div id="dlq-list" class="dlq-list"></div>
+                </section>
+
+                <!-- 概况与日志 -->
+                <section class="settings-page" data-page="status" hidden>
+                  <header class="settings-head">
+                    <div>
+                      <h1>概况与日志</h1>
+                      <p class="muted" id="machine-line">在线</p>
+                    </div>
+                    <button type="button" id="btn-refresh-logs" class="btn-sm">刷新日志</button>
+                  </header>
+
+                  <div id="stat-cards" class="stats-cards-grid"></div>
+
+                  <div class="section-title">近 14 天收信量</div>
+                  <div class="trend-wrap">
+                    <div id="stat-trend" class="trend"></div>
+                  </div>
+
+                  <div class="section-title">最近进程日志</div>
+                  <pre id="log-view" class="log-view"></pre>
+                </section>
+
               </div>
-              <div class="inline-row">
-                <input id="password-current" type="password" placeholder="当前密码" autocomplete="current-password">
-                <input id="password-next" type="password" placeholder="新密码" maxlength="200" autocomplete="new-password">
-              </div>
-            </section>
+            </div>
           </div>
         </section>
       </main>
@@ -897,6 +932,76 @@
           <div class="shortcut-row"><span>星标切换</span><span class="shortcut-keys"><kbd>S</kbd></span></div>
           <div class="shortcut-row"><span>写信框内发出</span><span class="shortcut-keys"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></span></div>
           <div class="shortcut-row"><span>打开或关闭此面板</span><span class="shortcut-keys"><kbd>?</kbd></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="user-create-modal" class="modal" hidden>
+      <div class="modal-card user-create-modal-card" role="dialog" aria-modal="true" aria-labelledby="uc-modal-title">
+        <header class="modal-head">
+          <h2 id="uc-modal-title">新建成员账号</h2>
+          <button type="button" id="btn-uc-cancel" class="reset-close" aria-label="关闭">×</button>
+        </header>
+        <form id="user-create-form" class="send-form">
+          <div class="form-grid-2">
+            <label class="form-field">
+              <span class="form-label">登录账号</span>
+              <input id="uc-username" maxlength="128" autocomplete="off" required placeholder="alice 或邮箱">
+            </label>
+            <label class="form-field">
+              <span class="form-label">显示名称</span>
+              <input id="uc-display-name" maxlength="40" autocomplete="off" placeholder="可空">
+            </label>
+          </div>
+          <label class="form-field">
+            <span class="form-label">初始密码</span>
+            <div class="inline-row inline-row-nowrap">
+              <input id="uc-password" type="text" maxlength="200" autocomplete="off" required placeholder="至少 8 位">
+              <button type="button" id="btn-uc-gen-pass" class="btn-sm">随机生成</button>
+            </div>
+          </label>
+          <div class="form-grid-2">
+            <label class="form-field">
+              <span class="form-label">权限角色</span>
+              <select id="uc-role">
+                <option value="member" selected>普通成员（仅限所配邮箱）</option>
+                <option value="admin">管理员（全站权限）</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span class="form-label">每日发信上限</span>
+              <input id="uc-quota" inputmode="numeric" value="100" autocomplete="off">
+            </label>
+          </div>
+          <label class="form-field">
+            <span class="form-label">密保邮箱</span>
+            <input id="uc-recovery" maxlength="254" autocomplete="off" placeholder="接收重置验证码，可空">
+          </label>
+          <div class="form-field">
+            <label class="form-label" for="uc-mb-local">首配邮箱（可选）</label>
+            <div class="inline-row inline-row-nowrap">
+              <input id="uc-mb-local" class="field-narrow" maxlength="64" autocomplete="off" placeholder="前缀或 *">
+              <span class="muted">@</span>
+              <select id="uc-mb-domain"></select>
+            </div>
+            <p class="field-help">支持精确邮箱（含 +tag）、前缀通配或填 * 整域接管；可留空稍后分配。</p>
+          </div>
+          <label class="form-field">
+            <span class="form-label">备注</span>
+            <input id="uc-notes" maxlength="500" autocomplete="off" placeholder="管理备注，可空">
+          </label>
+          <p id="uc-form-error" class="form-error" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button type="button" id="btn-uc-close-foot" class="btn-sm btn-ghost">取消</button>
+            <button type="submit" id="btn-uc-submit" class="btn-fit">创建账号</button>
+          </div>
+        </form>
+        <div id="uc-credential-box" class="credential-box" hidden>
+          <p class="muted">账号已就绪，可一键复制登录信息发送给对方：</p>
+          <pre id="uc-credential-text" class="dkim-txt"></pre>
+          <div class="modal-actions">
+            <button type="button" id="btn-copy-credentials" class="btn-fit">复制开户凭证</button>
+          </div>
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { LABEL_NAMES } from "./constants.js";
 export const state = {
   currentTab: "ai",
   currentView: "inbox",
+  lastMailView: "inbox",
   inboxPromoOnly: false,
   starredOnly: false,
   currentDlqScope: "open",

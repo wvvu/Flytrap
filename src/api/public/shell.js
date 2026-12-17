@@ -6,7 +6,6 @@ import {
   adminScopeSelect,
   appEl,
   btnEmptyCompose,
-  dlqNoticeEl,
   domainFilterSelect,
   filtersForm,
   listEl,
@@ -22,24 +21,23 @@ import {
   navUsersBtn,
   noticeEl,
   promoBtn,
+  settingsThemeBtn,
   starredFilterBtn,
-  streamDlqHeader,
   streamInboxHeader,
   streamSendHeader,
-  streamSettingsHeader,
   streamSpamHeader,
   streamSubfilters,
   streamTrashHeader,
   themeIcon,
-  viewDlq,
   viewMail,
   viewSettings,
 } from "./dom.js";
 import { request } from "./net.js";
 import { applyRoleUI, refreshUnread, setGlyph, setMobilePane, setViewTitle, showApp } from "./ui.js";
 import { refreshShownNames, reloadMessages, reloadTrash, renderSandboxHtml, selectMail, syncListLabel } from "./mail-view.js";
-import { loadDlqJobs, updateDlqBadge } from "./dlq-view.js";
-import { loadAppearance, loadSettingsPage, renderSettingsNav, showSettingsSection } from "./settings-view.js";
+import { updateDlqBadge } from "./dlq-view.js";
+import { loadAppearance } from "./settings-names.js";
+import { loadSettingsPage, renderSettingsNav, showSettingsSection } from "./settings-view.js";
 import { syncAdminScopeOptions } from "./users-view.js";
 import { loadSendPage, renderFromSuggestions } from "./send-view.js";
 import { hashMailId } from "./util.js";
@@ -62,6 +60,7 @@ function paintThemeControls(theme) {
   setGlyph(themeIcon, theme === "dark" ? "sun" : "moon");
   const themeLabel = document.querySelector("#theme-label");
   if (themeLabel) themeLabel.textContent = theme === "dark" ? "切换浅色" : "切换深色";
+  if (settingsThemeBtn) settingsThemeBtn.textContent = theme === "dark" ? "切换浅色" : "切换深色";
 }
 
 export function initTheme() {
@@ -201,7 +200,13 @@ export async function switchNav(view) {
       view = "settings";
     }
   }
-  if (view === "dlq" && !state.isAdmin) view = "inbox";
+  if (view === "dlq") {
+    if (!state.isAdmin) view = "inbox";
+    else {
+      state.currentSettingsSection = "dlq";
+      view = "settings";
+    }
+  }
   if (state.inboxPromoOnly) {
     state.inboxPromoOnly = false;
     paintPromoBtn();
@@ -209,6 +214,9 @@ export async function switchNav(view) {
   if (state.starredOnly) {
     state.starredOnly = false;
     paintStarredBtn();
+  }
+  if (view === "inbox" || view === "spam" || view === "send" || view === "trash") {
+    state.lastMailView = view;
   }
   state.currentView = view;
   setViewTitle(view);
@@ -219,7 +227,7 @@ export async function switchNav(view) {
 
   const navBtns = [navInboxBtn, navSendBtn, navSpamBtn, navTrashBtn, navUsersBtn, navSettingsBtn, accountHubBtn];
   navBtns.forEach((b) => b?.classList.remove("active"));
-  const viewPanels = [viewMail, viewDlq, viewSettings];
+  const viewPanels = [viewMail, viewSettings];
   viewPanels.forEach((p) => {
     if (p) p.hidden = true;
   });
@@ -228,10 +236,7 @@ export async function switchNav(view) {
   if (streamSendHeader) streamSendHeader.hidden = true;
   if (streamSpamHeader) streamSpamHeader.hidden = true;
   if (streamTrashHeader) streamTrashHeader.hidden = true;
-  if (streamDlqHeader) streamDlqHeader.hidden = true;
-  if (streamSettingsHeader) streamSettingsHeader.hidden = true;
-  if (dlqNoticeEl) dlqNoticeEl.hidden = view !== "dlq";
-  noticeEl.hidden = view === "dlq";
+  noticeEl.hidden = false;
   noticeEl.textContent = "";
   listEl.replaceChildren();
   state.cursor = null;
@@ -278,17 +283,11 @@ export async function switchNav(view) {
     if (streamTrashHeader) streamTrashHeader.hidden = false;
     viewMail.hidden = false;
     await reloadTrash();
-  } else if (view === "dlq") {
-    accountHubBtn?.classList.add("active");
-    if (streamDlqHeader) streamDlqHeader.hidden = false;
-    if (viewDlq) viewDlq.hidden = false;
-    await loadDlqJobs(state.currentDlqScope);
   } else if (view === "settings") {
     navSettingsBtn?.classList.add("active");
-    if (streamSettingsHeader) streamSettingsHeader.hidden = false;
     if (viewSettings) viewSettings.hidden = false;
     renderSettingsNav();
-    showSettingsSection(state.currentSettingsSection, { keepListOnNarrow: true });
+    showSettingsSection(state.currentSettingsSection);
     await loadSettingsPage();
   }
 }
@@ -313,7 +312,9 @@ export async function loadSessionContext() {
     !state.isAdmin &&
     (state.currentSettingsSection === "domains" ||
       state.currentSettingsSection === "users" ||
+      state.currentSettingsSection === "names" ||
       state.currentSettingsSection === "classify" ||
+      state.currentSettingsSection === "dlq" ||
       state.currentSettingsSection === "status")
   ) {
     state.currentSettingsSection = "my-mailboxes";
