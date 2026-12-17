@@ -56,7 +56,7 @@ function resolveInitialTheme() {
 function paintThemeControls(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#141413");
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#111111");
   setGlyph(themeIcon, theme === "dark" ? "sun" : "moon");
   const themeLabel = document.querySelector("#theme-label");
   if (themeLabel) themeLabel.textContent = theme === "dark" ? "切换浅色" : "切换深色";

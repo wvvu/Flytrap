@@ -805,12 +805,12 @@ export function renderSandboxHtml(html) {
   const darkCard = !unstyled && mailHasDarkCard(body);
   const imgSrc = shown ? "http: https: data: cid:" : "data: cid:";
   const isDark = document.documentElement.getAttribute("data-theme") !== "light";
-  const pageBg = isDark ? "#171615" : "#ffffff";
-  const textColor = isDark ? "#efede8" : "#111827";
-  const linkColor = isDark ? "#7aa8eb" : "#1d5fd6";
+  const pageBg = isDark ? "#151515" : "#ffffff";
+  const textColor = isDark ? "#efefef" : "#111827";
+  const linkColor = isDark ? "#6ea8fe" : "#1d5fd6";
   const trackBg = unstyled || (isDark && darkCard) ? pageBg : "#ffffff";
-  const thumbBg = isDark && (unstyled || darkCard) ? "#383632" : "#cbd5e1";
-  const thumbHover = isDark && (unstyled || darkCard) ? "#4d4a44" : "#94a3b8";
+  const thumbBg = isDark && (unstyled || darkCard) ? "#333333" : "#cbd5e1";
+  const thumbHover = isDark && (unstyled || darkCard) ? "#484848" : "#94a3b8";
   const bodyPad = unstyled ? "18px" : "0";
   const canvasCss = unstyled
     ? `html,body{background:${pageBg};color:${textColor};}a{color:${linkColor};}`

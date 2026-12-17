@@ -98,7 +98,7 @@
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--tone-danger);
-  color: var(--on-primary);
+  color: var(--on-danger);
   font-variant-numeric: tabular-nums;
 }
 
@@ -308,8 +308,8 @@
   left: 3px;
   top: 3px;
   border-radius: 50%;
-  background: var(--on-primary);
-  transition: transform 0.15s ease;
+  background: var(--text-muted);
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 .toggle-switch input:checked + .toggle-slider {
@@ -318,6 +318,7 @@
 
 .toggle-switch input:checked + .toggle-slider::before {
   transform: translateX(16px);
+  background: var(--on-primary);
 }
 
 /* 分段 Tab */

@@ -341,7 +341,7 @@
   padding: 1px 4px;
   border-radius: 999px;
   background: var(--tone-danger);
-  color: var(--on-primary);
+  color: var(--on-danger);
   text-align: center;
   pointer-events: none;
 }
