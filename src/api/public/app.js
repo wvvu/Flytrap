@@ -179,6 +179,7 @@ themeBtn?.addEventListener("click", () => {
   toggleTheme();
   toggleAccountModal(false);
 });
+document.querySelector("#btn-login-theme")?.addEventListener("click", () => toggleTheme());
 accountHubBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
   closeDetailMoreMenu();

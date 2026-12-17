@@ -57,7 +57,9 @@ function paintThemeControls(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#111111");
-  setGlyph(themeIcon, theme === "dark" ? "sun" : "moon");
+  const glyph = theme === "dark" ? "sun" : "moon";
+  setGlyph(themeIcon, glyph);
+  setGlyph(document.querySelector("#login-theme-icon"), glyph);
   const themeLabel = document.querySelector("#theme-label");
   if (themeLabel) themeLabel.textContent = theme === "dark" ? "切换浅色" : "切换深色";
   if (settingsThemeBtn) settingsThemeBtn.textContent = theme === "dark" ? "切换浅色" : "切换深色";
@@ -65,6 +67,17 @@ function paintThemeControls(theme) {
 
 export function initTheme() {
   paintThemeControls(resolveInitialTheme());
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    mq.addEventListener?.("change", (ev) => {
+      const manual = localStorage.getItem("mail_theme");
+      if (manual === "light" || manual === "dark") return;
+      paintThemeControls(ev.matches ? "light" : "dark");
+      if (state.currentMailHtml || state.selectedMailId) {
+        renderSandboxHtml(state.currentMailHtml);
+      }
+    });
+  }
 }
 
 export function toggleTheme() {

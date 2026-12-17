@@ -1,11 +1,35 @@
 /* 登录/原地重置、三列主壳、导航轨、列表流头部与响应式布局 */
 .login-wrapper {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100vh;
   background: var(--bg-canvas);
   padding: 36px 24px;
+}
+
+.login-theme-btn {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.login-theme-btn:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+  color: var(--text-main);
 }
 
 .login-panel {
@@ -34,7 +58,7 @@
   padding: 11px 13px;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
-  background: var(--bg-card);
+  background: var(--bg-input);
 }
 
 .login-panel input:focus {
@@ -124,7 +148,7 @@
   font-family: var(--font-mono);
   border-radius: 10px;
   border: 1px solid var(--border-strong);
-  background: var(--bg-card);
+  background: var(--bg-input);
 }
 
 .reset-digits input:focus {
@@ -173,7 +197,7 @@
   padding: 11px 13px;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
-  background: var(--bg-card);
+  background: var(--bg-input);
 }
 
 .reset-panel .error-text {
