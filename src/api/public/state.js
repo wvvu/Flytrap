@@ -4,6 +4,7 @@ import { LABEL_NAMES } from "./constants.js";
 export const state = {
   currentTab: "ai",
   currentView: "inbox",
+  settingsOpen: false,
   inboxPromoOnly: false,
   starredOnly: false,
   currentDlqScope: "open",
@@ -86,6 +87,6 @@ export const state = {
   usersList: [],
   usersQuery: "",
   selectedUserId: "",
-  creatingUser: true,
+  creatingUser: false,
   lastCreatedCredentials: "",
 };

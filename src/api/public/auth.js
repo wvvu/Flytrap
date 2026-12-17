@@ -5,11 +5,13 @@ import {
   btnResetResend,
   loginEl,
   loginError,
+  loginForm,
   resetCodeStep,
   resetDigits,
   resetError,
   resetModal,
   resetPasswordStep,
+  viewSettings,
 } from "./dom.js";
 import { request } from "./net.js";
 import { explain, toast } from "./ui.js";
@@ -60,7 +62,9 @@ export function showLogin() {
   resetCompose();
   resetUsersForAccount();
   state.selectedUserId = "";
-  state.creatingUser = true;
+  state.creatingUser = false;
+  state.settingsOpen = false;
+  if (viewSettings) viewSettings.hidden = true;
   state.keyProbeResults.clear();
   document.title = "登录";
   if (appEl) appEl.classList.remove("is-booting");
@@ -132,6 +136,7 @@ export function openResetModal() {
   if (next) next.value = "";
   if (again) again.value = "";
   if (resetError) resetError.textContent = "";
+  if (loginForm) loginForm.hidden = true;
   if (resetModal) resetModal.hidden = false;
   if (resetDigits[0]) resetDigits[0].focus();
 }
@@ -209,6 +214,7 @@ export function closeReset(focusEmail) {
   state.resetTimer = 0;
   state.resetLeft = 0;
   if (resetModal) resetModal.hidden = true;
+  if (loginForm) loginForm.hidden = false;
   showResetCode();
   paintResend();
   if (focusEmail) document.querySelector("#username")?.focus();

@@ -6,7 +6,6 @@ import {
   adminScopeSelect,
   appEl,
   btnEmptyCompose,
-  dlqNoticeEl,
   domainFilterSelect,
   filtersForm,
   listEl,
@@ -22,45 +21,70 @@ import {
   navUsersBtn,
   noticeEl,
   promoBtn,
+  settingsThemeBtn,
   starredFilterBtn,
-  streamDlqHeader,
   streamInboxHeader,
   streamSendHeader,
-  streamSettingsHeader,
   streamSpamHeader,
   streamSubfilters,
   streamTrashHeader,
   themeIcon,
-  viewDlq,
   viewMail,
   viewSettings,
 } from "./dom.js";
 import { request } from "./net.js";
 import { applyRoleUI, refreshUnread, setGlyph, setMobilePane, setViewTitle, showApp } from "./ui.js";
 import { refreshShownNames, reloadMessages, reloadTrash, renderSandboxHtml, selectMail, syncListLabel } from "./mail-view.js";
-import { loadDlqJobs, updateDlqBadge } from "./dlq-view.js";
-import { loadAppearance, loadSettingsPage, renderSettingsNav, showSettingsSection } from "./settings-view.js";
+import { updateDlqBadge } from "./dlq-view.js";
+import { loadAppearance } from "./settings-names.js";
+import { loadSettingsPage, renderSettingsNav, showSettingsSection } from "./settings-view.js";
 import { syncAdminScopeOptions } from "./users-view.js";
 import { loadSendPage, renderFromSuggestions } from "./send-view.js";
 import { hashMailId } from "./util.js";
 
-export function initTheme() {
+function resolveInitialTheme() {
   const legacy = localStorage.getItem("flytrap_theme");
-  const saved = localStorage.getItem("mail_theme") || legacy || "dark";
+  const saved = localStorage.getItem("mail_theme") || legacy;
   if (legacy) {
-    localStorage.setItem("mail_theme", saved);
+    if (saved === "light" || saved === "dark") localStorage.setItem("mail_theme", saved);
     localStorage.removeItem("flytrap_theme");
   }
-  document.documentElement.setAttribute("data-theme", saved);
-  setGlyph(themeIcon, saved === "dark" ? "sun" : "moon");
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+function paintThemeControls(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#111111");
+  const glyph = theme === "dark" ? "sun" : "moon";
+  setGlyph(themeIcon, glyph);
+  setGlyph(document.querySelector("#login-theme-icon"), glyph);
+  const themeLabel = document.querySelector("#theme-label");
+  if (themeLabel) themeLabel.textContent = theme === "dark" ? "切换浅色" : "切换深色";
+  if (settingsThemeBtn) settingsThemeBtn.textContent = theme === "dark" ? "切换浅色" : "切换深色";
+}
+
+export function initTheme() {
+  paintThemeControls(resolveInitialTheme());
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    mq.addEventListener?.("change", (ev) => {
+      const manual = localStorage.getItem("mail_theme");
+      if (manual === "light" || manual === "dark") return;
+      paintThemeControls(ev.matches ? "light" : "dark");
+      if (state.currentMailHtml || state.selectedMailId) {
+        renderSandboxHtml(state.currentMailHtml);
+      }
+    });
+  }
 }
 
 export function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme") || "dark";
   const next = cur === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
   localStorage.setItem("mail_theme", next);
-  setGlyph(themeIcon, next === "dark" ? "sun" : "moon");
+  paintThemeControls(next);
   if (state.currentMailHtml || state.selectedMailId) {
     renderSandboxHtml(state.currentMailHtml);
   }
@@ -181,15 +205,39 @@ export function setStarredMode(on) {
   void reloadMessages();
 }
 
+export async function openSettings(section) {
+  if (section) state.currentSettingsSection = section;
+  state.settingsOpen = true;
+  if (viewSettings) viewSettings.hidden = false;
+  navSettingsBtn?.classList.add("active");
+  renderSettingsNav();
+  showSettingsSection(state.currentSettingsSection);
+  await loadSettingsPage();
+}
+
+export function closeSettings() {
+  if (!state.settingsOpen) return;
+  state.settingsOpen = false;
+  if (viewSettings) viewSettings.hidden = true;
+  navSettingsBtn?.classList.remove("active");
+  setViewTitle(state.currentView);
+  syncSubfiltersBar(state.currentView);
+  refreshShownNames();
+}
+
 export async function switchNav(view) {
   if (view === "users") {
-    if (!state.isAdmin) view = "inbox";
-    else {
-      state.currentSettingsSection = "users";
-      view = "settings";
-    }
+    if (state.isAdmin) return openSettings("users");
+    view = "inbox";
   }
-  if (view === "dlq" && !state.isAdmin) view = "inbox";
+  if (view === "dlq") {
+    if (state.isAdmin) return openSettings("dlq");
+    view = "inbox";
+  }
+  if (view === "settings") {
+    return openSettings();
+  }
+  if (state.settingsOpen) closeSettings();
   if (state.inboxPromoOnly) {
     state.inboxPromoOnly = false;
     paintPromoBtn();
@@ -200,23 +248,20 @@ export async function switchNav(view) {
   }
   state.currentView = view;
   setViewTitle(view);
-  if (appEl) delete appEl.dataset.layout;
+  if (appEl) {
+    delete appEl.dataset.layout;
+    appEl.dataset.view = view;
+  }
 
   const navBtns = [navInboxBtn, navSendBtn, navSpamBtn, navTrashBtn, navUsersBtn, navSettingsBtn, accountHubBtn];
   navBtns.forEach((b) => b?.classList.remove("active"));
-  const viewPanels = [viewMail, viewDlq, viewSettings];
-  viewPanels.forEach((p) => {
-    if (p) p.hidden = true;
-  });
+  if (viewMail) viewMail.hidden = true;
 
   streamInboxHeader.hidden = true;
   if (streamSendHeader) streamSendHeader.hidden = true;
   if (streamSpamHeader) streamSpamHeader.hidden = true;
   if (streamTrashHeader) streamTrashHeader.hidden = true;
-  if (streamDlqHeader) streamDlqHeader.hidden = true;
-  if (streamSettingsHeader) streamSettingsHeader.hidden = true;
-  if (dlqNoticeEl) dlqNoticeEl.hidden = view !== "dlq";
-  noticeEl.hidden = view === "dlq";
+  noticeEl.hidden = false;
   noticeEl.textContent = "";
   listEl.replaceChildren();
   state.cursor = null;
@@ -263,18 +308,6 @@ export async function switchNav(view) {
     if (streamTrashHeader) streamTrashHeader.hidden = false;
     viewMail.hidden = false;
     await reloadTrash();
-  } else if (view === "dlq") {
-    accountHubBtn?.classList.add("active");
-    if (streamDlqHeader) streamDlqHeader.hidden = false;
-    if (viewDlq) viewDlq.hidden = false;
-    await loadDlqJobs(state.currentDlqScope);
-  } else if (view === "settings") {
-    navSettingsBtn?.classList.add("active");
-    if (streamSettingsHeader) streamSettingsHeader.hidden = false;
-    if (viewSettings) viewSettings.hidden = false;
-    renderSettingsNav();
-    showSettingsSection(state.currentSettingsSection, { keepListOnNarrow: true });
-    await loadSettingsPage();
   }
 }
 
@@ -298,7 +331,9 @@ export async function loadSessionContext() {
     !state.isAdmin &&
     (state.currentSettingsSection === "domains" ||
       state.currentSettingsSection === "users" ||
+      state.currentSettingsSection === "names" ||
       state.currentSettingsSection === "classify" ||
+      state.currentSettingsSection === "dlq" ||
       state.currentSettingsSection === "status")
   ) {
     state.currentSettingsSection = "my-mailboxes";

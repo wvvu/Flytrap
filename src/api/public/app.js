@@ -3,7 +3,6 @@ import { state } from "./state.js";
 import {
   accountHubBtn,
   accountModal,
-  accountModalCloseBtn,
   adminScopeSelect,
   appEl,
   backListBtn,
@@ -20,10 +19,13 @@ import {
   confirmModal,
   composeSheet,
   detailModelVerdict,
+  detailMoreBtn,
+  detailMoreMenu,
   detailVerdictSelect,
   dlqRefreshBtn,
   domainFilterSelect,
   emptyTrashBtn,
+  exitSettingsBtn,
   filterSelect,
   hubGotoDlqBtn,
   mailDetailEl,
@@ -41,8 +43,10 @@ import {
   navUsersBtn,
   newUserBtn,
   noticeEl,
+  openShortcutsBtn,
   promoBtn,
   btnStarDetail,
+  settingsThemeBtn,
   starredFilterBtn,
   queryInput,
   railComposeBtn,
@@ -50,6 +54,8 @@ import {
   refreshBtn,
   resetModal,
   retryAllBtn,
+  shortcutsCloseBtn,
+  shortcutsModal,
   spamReadAllBtn,
   spamRefreshBtn,
   themeBtn,
@@ -57,6 +63,7 @@ import {
   trashRefreshBtn,
   usersQueryInput,
   usersRefreshBtn,
+  viewSettings,
 } from "./dom.js";
 import { request } from "./net.js";
 import {
@@ -68,9 +75,10 @@ import {
   setMobilePane,
   toast,
   toggleAccountModal,
+  toggleShortcutsModal,
 } from "./ui.js";
 import { debounce, hashMailId } from "./util.js";
-import { initTheme, revealApp, setPromoMode, setStarredMode, switchNav, toggleTheme } from "./shell.js";
+import { closeSettings, initTheme, openSettings, revealApp, setPromoMode, setStarredMode, switchNav, toggleTheme } from "./shell.js";
 import {
   closeReset,
   finishReset,
@@ -109,30 +117,32 @@ import {
 import { loadDlqJobs, openFailedMail, renderFailureGroups, retryAllDead, updateDlqBadge } from "./dlq-view.js";
 import {
   addBlocked,
-  addChannelCard,
-  addDomain,
   addSenderRow,
-  enqueueAi,
-  generateDkim,
   labelName,
-  loadLogs,
-  saveAttemptSettings,
-  saveCurrentPrompt,
   saveMailbox,
   saveNameSettings,
+  syncNamesSave,
+} from "./settings-names.js";
+import { addDomain, generateDkim } from "./settings-domains.js";
+import {
+  addChannelCard,
+  enqueueAi,
+  saveAttemptSettings,
+  saveCurrentPrompt,
   saveNotifySettings,
   savePersonalNotifySettings,
   syncAttemptSave,
-  syncNamesSave,
   syncNotifySave,
   syncPersonalNotifySave,
   syncPromptSave,
-} from "./settings-view.js";
+} from "./settings-ai.js";
+import { loadLogs } from "./settings-view.js";
 import {
+  closeCreateUserView,
   copyCreatedCredentials,
   fillCreateRandomPassword,
   loadUsersPage,
-  openCreateUserCard,
+  openCreateUserView,
   renderUsersStream,
   submitCreateUser,
 } from "./users-view.js";
@@ -165,18 +175,58 @@ logoutBtn?.addEventListener("click", () => {
   toggleAccountModal(false);
   void signOut();
 });
-themeBtn.addEventListener("click", () => toggleTheme());
-accountHubBtn?.addEventListener("click", () => {
+themeBtn?.addEventListener("click", () => {
+  toggleTheme();
+  toggleAccountModal(false);
+});
+document.querySelector("#btn-login-theme")?.addEventListener("click", () => toggleTheme());
+accountHubBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeDetailMoreMenu();
   const opened = toggleAccountModal();
   if (opened && state.isAdmin) void updateDlqBadge();
 });
-accountModalCloseBtn?.addEventListener("click", () => toggleAccountModal(false));
-accountModal?.addEventListener("click", (e) => {
-  if (e.target === accountModal) toggleAccountModal(false);
+openShortcutsBtn?.addEventListener("click", () => {
+  toggleAccountModal(false);
+  toggleShortcutsModal(true);
+});
+shortcutsCloseBtn?.addEventListener("click", () => toggleShortcutsModal(false));
+shortcutsModal?.addEventListener("click", (e) => {
+  if (e.target === shortcutsModal) toggleShortcutsModal(false);
 });
 hubGotoDlqBtn?.addEventListener("click", () => {
   toggleAccountModal(false);
   void switchNav("dlq");
+});
+
+function closeDetailMoreMenu() {
+  if (detailMoreMenu) detailMoreMenu.hidden = true;
+  if (detailMoreBtn) detailMoreBtn.setAttribute("aria-expanded", "false");
+}
+
+detailMoreBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleAccountModal(false);
+  if (!detailMoreMenu) return;
+  const next = detailMoreMenu.hidden;
+  detailMoreMenu.hidden = !next;
+  detailMoreBtn.setAttribute("aria-expanded", next ? "true" : "false");
+});
+
+detailMoreMenu?.addEventListener("click", () => closeDetailMoreMenu());
+
+document.addEventListener("click", (e) => {
+  const target = e.target;
+  if (accountModal && !accountModal.hidden && target instanceof Node) {
+    if (!accountModal.contains(target) && !accountHubBtn?.contains(target)) {
+      toggleAccountModal(false);
+    }
+  }
+  if (detailMoreMenu && !detailMoreMenu.hidden && target instanceof Node) {
+    if (!detailMoreMenu.contains(target) && !detailMoreBtn?.contains(target)) {
+      closeDetailMoreMenu();
+    }
+  }
 });
 
 navInboxBtn?.addEventListener("click", () => void switchNav("inbox"));
@@ -186,7 +236,12 @@ btnEmptyCompose?.addEventListener("click", () => openComposer());
 navSpamBtn?.addEventListener("click", () => void switchNav("spam"));
 navTrashBtn?.addEventListener("click", () => void switchNav("trash"));
 navUsersBtn?.addEventListener("click", () => void switchNav("users"));
-navSettingsBtn?.addEventListener("click", () => void switchNav("settings"));
+navSettingsBtn?.addEventListener("click", () => void openSettings());
+exitSettingsBtn?.addEventListener("click", () => closeSettings());
+viewSettings?.addEventListener("click", (e) => {
+  if (e.target === viewSettings) closeSettings();
+});
+settingsThemeBtn?.addEventListener("click", () => toggleTheme());
 
 // 列表头与过滤器事件
 refreshBtn?.addEventListener("click", () => void reloadMessages());
@@ -240,11 +295,34 @@ btnDeleteMail?.addEventListener("click", () => void handleDeleteMail());
 btnExpandPreview?.addEventListener("click", () => toggleSandboxExpand());
 
 backListBtn?.addEventListener("click", () => setMobilePane("list"));
-document.querySelector("#btn-back-dlq")?.addEventListener("click", () => setMobilePane("list"));
-document.querySelector("#btn-back-settings")?.addEventListener("click", () => setMobilePane("list"));
 
-// 成员管理页事件
-newUserBtn?.addEventListener("click", () => openCreateUserCard());
+// 设置页内部分段 Tab（地址与黑名单、AI 分拣与推送）
+document.querySelector("#people-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target instanceof Element ? e.target.closest("button[data-ptab]") : null;
+  if (!btn) return;
+  const target = btn.getAttribute("data-ptab");
+  document.querySelectorAll("#people-tabs .seg-tab").forEach((t) => t.classList.toggle("active", t === btn));
+  for (const id of ["mailboxes", "senders", "blocklist"]) {
+    const panel = document.querySelector("#ptab-" + id);
+    if (panel) panel.hidden = id !== target;
+  }
+});
+
+document.querySelector("#classify-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target instanceof Element ? e.target.closest("button[data-ctab]") : null;
+  if (!btn) return;
+  const target = btn.getAttribute("data-ctab");
+  document.querySelectorAll("#classify-tabs .seg-tab").forEach((t) => t.classList.toggle("active", t === btn));
+  for (const id of ["channels", "prompt", "notify"]) {
+    const panel = document.querySelector("#ctab-" + id);
+    if (panel) panel.hidden = id !== target;
+  }
+});
+
+// 成员管理页事件与原地新建视图
+newUserBtn?.addEventListener("click", () => openCreateUserView());
+document.querySelector("#btn-uc-cancel")?.addEventListener("click", () => closeCreateUserView());
+document.querySelector("#btn-uc-close-foot")?.addEventListener("click", () => closeCreateUserView());
 usersRefreshBtn?.addEventListener("click", () => void loadUsersPage());
 document.querySelector("#users-search-form")?.addEventListener("submit", (e) => e.preventDefault());
 usersQueryInput?.addEventListener("input", () => {
@@ -527,11 +605,14 @@ btnReclassify?.addEventListener("click", () => {
 });
 
 function activeSearchInput() {
+  if (state.settingsOpen) {
+    if (state.currentSettingsSection === "dlq") return document.querySelector("#dlq-q");
+    if (state.currentSettingsSection === "users") return usersQueryInput;
+    return null;
+  }
   if (state.currentView === "inbox" || state.currentView === "spam") return queryInput;
   if (state.currentView === "trash") return trashQueryInput;
   if (state.currentView === "send") return document.querySelector("#send-q");
-  if (state.currentView === "dlq") return document.querySelector("#dlq-q");
-  if (state.currentView === "settings" && state.currentSettingsSection === "users") return usersQueryInput;
   return null;
 }
 
@@ -559,9 +640,28 @@ function handleEscapeInSearch(target) {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (confirmModal && !confirmModal.hidden) return;
+    if (shortcutsModal && !shortcutsModal.hidden) {
+      e.preventDefault();
+      toggleShortcutsModal(false);
+      return;
+    }
+    if (handleEscapeInSearch(e.target)) {
+      e.preventDefault();
+      return;
+    }
+    if (state.settingsOpen) {
+      e.preventDefault();
+      closeSettings();
+      return;
+    }
     if (accountModal && !accountModal.hidden) {
       e.preventDefault();
       toggleAccountModal(false);
+      return;
+    }
+    if (detailMoreMenu && !detailMoreMenu.hidden) {
+      e.preventDefault();
+      closeDetailMoreMenu();
       return;
     }
     if (resetModal && !resetModal.hidden) {
@@ -591,10 +691,12 @@ window.addEventListener("keydown", (e) => {
 
   if (e.key === "?") {
     e.preventDefault();
-    const opened = toggleAccountModal();
-    if (opened && state.isAdmin) void updateDlqBadge();
+    toggleAccountModal(false);
+    closeDetailMoreMenu();
+    toggleShortcutsModal();
     return;
   }
+  if (shortcutsModal && !shortcutsModal.hidden) return;
   if (accountModal && !accountModal.hidden) return;
 
   if (e.key === "/") {
@@ -608,6 +710,12 @@ window.addEventListener("keydown", (e) => {
   }
 
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+  if (state.settingsOpen) {
+    if (state.currentSettingsSection === "dlq" && key === "r") void loadDlqJobs();
+    else if (state.currentSettingsSection === "users" && key === "r") void loadUsersPage();
+    return;
+  }
 
   if (key === "c") {
     e.preventDefault();
@@ -643,10 +751,6 @@ window.addEventListener("keydown", (e) => {
     if (key === "j") navigateSent(1);
     else if (key === "k") navigateSent(-1);
     else if (key === "r") void loadSendPage();
-  } else if (state.currentView === "dlq" && key === "r") {
-    void loadDlqJobs();
-  } else if (state.currentView === "settings" && state.currentSettingsSection === "users" && key === "r") {
-    void loadUsersPage();
   }
 });
 

@@ -1,13 +1,10 @@
-// 成员与邮箱分配管理工作台（管理员专属）。
+// 成员与邮箱分配管理（列表 -> 二级详情 Tab + 弹窗新建）。
 import { AUDIT_ACTION_NAMES } from "./constants.js";
 import { state } from "./state.js";
 import { adminScopeSelect } from "./dom.js";
 import { request } from "./net.js";
-import { askConfirm, copyText, explain, setMobilePane, toast } from "./ui.js";
+import { askConfirm, copyText, explain, toast } from "./ui.js";
 import { formatFullTime, formatShortTime, generateRandomPassword } from "./util.js";
-
-const ALLOC_HINT =
-  "精确邮箱（含 +tag）、前缀通配、整域接管。前缀按字面起首，team 会匹配 teammate。整域接住没被更具体规则分走的地址，连历史信一起划走。";
 
 const LEGACY_AUDIT_ACTIONS = new Set(["user_alloc_add", "user_alloc_update", "user_alloc_remove"]);
 
@@ -25,7 +22,7 @@ export function resetUsersForAccount() {
   state.usersQuery = "";
   state.hasMembers = false;
   state.selectedUserId = "";
-  state.creatingUser = true;
+  state.creatingUser = false;
   clearCreateUserFeedback();
   const form = document.querySelector("#user-create-form");
   if (form) form.reset();
@@ -39,13 +36,8 @@ export function resetUsersForAccount() {
     note.textContent = "";
   }
   document.querySelector("#users-cards-host")?.replaceChildren();
-  const detailWrap = document.querySelector("#user-detail-wrap");
-  if (detailWrap) {
-    detailWrap.replaceChildren();
-    detailWrap.hidden = true;
-  }
-  const createCard = document.querySelector("#user-create-card");
-  if (createCard) createCard.hidden = true;
+  closeUserDetail();
+  closeCreateUserView();
 }
 
 function setFormError(el, message) {
@@ -54,12 +46,8 @@ function setFormError(el, message) {
   el.textContent = message || "";
 }
 
-function userCards() {
-  return document.querySelectorAll("#users-cards-host .mail-item");
-}
-
 function usersSectionOpen() {
-  return state.currentView === "settings" && state.currentSettingsSection === "users";
+  return state.settingsOpen && state.currentSettingsSection === "users";
 }
 
 export async function loadUsersPage() {
@@ -72,18 +60,14 @@ export async function loadUsersPage() {
     syncAdminScopeOptions();
     if (!usersSectionOpen()) return;
     renderUsersStream();
-    if (!state.creatingUser && state.selectedUserId) {
+    if (state.selectedUserId) {
       const found = state.usersList.find((u) => u.id === state.selectedUserId);
       if (found) {
         renderUserDetail(found);
         return;
       }
     }
-    if (state.usersList.length > 0 && !state.creatingUser) {
-      selectUser(state.usersList[0].id, { keepListOnNarrow: true });
-    } else {
-      openCreateUserCard({ keepListOnNarrow: true });
-    }
+    closeUserDetail();
   } catch (err) {
     toast("读取成员列表失败: " + explain(err));
   }
@@ -133,7 +117,7 @@ export function renderUsersStream() {
   const host = document.querySelector("#users-cards-host");
   const note = document.querySelector("#users-list-note");
   if (!host) return;
-  if (state.currentView !== "settings" || state.currentSettingsSection !== "users") return;
+  if (!usersSectionOpen()) return;
   host.replaceChildren();
   const q = state.usersQuery.trim().toLowerCase();
   const filtered = state.usersList.filter((u) => {
@@ -146,7 +130,7 @@ export function renderUsersStream() {
   if (note) {
     if (state.usersList.length === 0) {
       note.hidden = false;
-      note.textContent = "尚未创建独立成员账号，下方可直接开通。";
+      note.textContent = "尚未创建成员账号，点击右上角「新建账号」开通。";
     } else if (filtered.length === 0) {
       note.hidden = false;
       note.textContent = "没有匹配的成员";
@@ -155,9 +139,9 @@ export function renderUsersStream() {
       note.textContent = "";
     }
   }
-
+  host.hidden = filtered.length === 0;
   for (const user of filtered) {
-    host.append(createUserStreamCard(user));
+    host.append(createUserListRow(user));
   }
 }
 
@@ -168,116 +152,141 @@ export function renderMemberMailboxes() {
   const quota = state.quotaSendPerDay;
   if (quotaEl) {
     if (quota == null) quotaEl.textContent = "今日发信额度随账号设置。";
-    else if (quota <= 0) quotaEl.textContent = "今日发信额度是 0，这个账号只收信。";
-    else quotaEl.textContent = `今日已发 ${state.sentToday}/${quota}。额度按 UTC 日计算。`;
+    else if (quota <= 0) quotaEl.textContent = "今日发信额度为 0，仅收信。";
+    else quotaEl.textContent = `今日已发 ${state.sentToday}/${quota}，按 UTC 日重置。`;
   }
   host.replaceChildren();
   const boxes = Array.isArray(state.allocatedMailboxes) ? state.allocatedMailboxes : [];
   if (boxes.length === 0) {
     const empty = document.createElement("p");
-    empty.className = "muted";
-    empty.textContent = "还没有分到邮箱。";
+    empty.className = "empty-inline";
+    empty.textContent = "还没有分配邮箱。";
     host.append(empty);
     return;
   }
   for (const box of boxes) {
     const row = document.createElement("div");
-    row.className = "alloc-row";
-    const left = document.createElement("div");
-    left.className = "step-copy";
-    const addr = document.createElement("span");
-    addr.className = "alloc-addr";
+    row.className = "entity-row";
+    const copy = document.createElement("div");
+    copy.className = "entity-copy";
+    const addr = document.createElement("div");
+    addr.className = "entity-title mono-cell";
     addr.textContent = box.address || `${box.localpart}@${box.domain}`;
-    const meta = document.createElement("span");
-    meta.className = "muted";
+    const meta = document.createElement("div");
+    meta.className = "entity-sub";
     const send = box.canSend !== false ? "可收发" : "仅收信";
     let kind = `精确邮箱（含 ${box.localpart}+tag）`;
-    if (box.localpart === "*") kind = "整域接管。没被更具体规则接住的地址，连历史信一起划走";
-    else if (typeof box.localpart === "string" && box.localpart.endsWith("*")) {
-      kind = "前缀通配。字面起首，team 会匹配 teammate";
-    }
+    if (box.localpart === "*") kind = "整域接管";
+    else if (typeof box.localpart === "string" && box.localpart.endsWith("*")) kind = "前缀通配";
     meta.textContent = `${kind} · ${send}`;
-    left.append(addr, meta);
-    row.append(left);
+    copy.append(addr, meta);
+    row.append(copy);
     host.append(row);
   }
 }
 
-function createUserStreamCard(user) {
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = "mail-item";
-  card.dataset.id = user.id;
-  if (!state.creatingUser && user.id === state.selectedUserId) {
-    card.classList.add("selected");
-  }
+function createUserListRow(user) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "entity-row";
+  row.dataset.id = user.id;
 
-  const line1 = document.createElement("div");
-  line1.className = "item-line1";
+  const main = document.createElement("div");
+  main.className = "entity-main";
+
+  const avatar = document.createElement("span");
+  avatar.className = "avatar-sm";
+  const labelText = user.displayName || user.username || "U";
+  avatar.textContent = (Array.from(labelText.trim())[0] || "U").toUpperCase();
+
+  const copy = document.createElement("div");
+  copy.className = "entity-copy";
+
+  const title = document.createElement("div");
+  title.className = "entity-title";
   const nameSpan = document.createElement("span");
-  nameSpan.className = "item-from";
   nameSpan.textContent = user.displayName ? `${user.displayName} · ${user.username}` : user.username;
+  title.append(nameSpan);
 
-  const badgeWrap = document.createElement("div");
-  badgeWrap.className = "step-actions";
-  const rolePill = document.createElement("span");
-  rolePill.className = "role-pill" + (user.role === "admin" ? " is-admin" : "");
-  rolePill.textContent = user.role === "admin" ? "管理员" : "成员";
-  badgeWrap.append(rolePill);
-  if (user.status === "disabled") {
-    const disPill = document.createElement("span");
-    disPill.className = "role-pill is-disabled";
-    disPill.textContent = "已停用";
-    badgeWrap.append(disPill);
+  if (user.role === "admin") {
+    const tag = document.createElement("span");
+    tag.className = "status-tag";
+    tag.textContent = "管理员";
+    title.append(tag);
   }
-  line1.append(nameSpan, badgeWrap);
+  if (user.status === "disabled") {
+    const dis = document.createElement("span");
+    dis.className = "status-tag is-danger";
+    dis.textContent = "已停用";
+    title.append(dis);
+  }
 
-  const line2 = document.createElement("p");
-  line2.className = "item-subject";
   const boxes = Array.isArray(user.mailboxes) ? user.mailboxes : [];
-  line2.textContent =
-    boxes.length > 0 ? boxes.map((b) => b.address).join(", ") : "尚未分配邮箱";
-
-  const line3 = document.createElement("div");
-  line3.className = "item-line3";
+  const sameAsTitle = !user.displayName && boxes.length === 1 && boxes[0].address === user.username;
   const stats = user.stats || { totalMessages: 0, unreadMessages: 0, sentToday: 0 };
-  const statLine = document.createElement("span");
-  statLine.className = "item-snippet";
-  statLine.textContent = `收件 ${stats.totalMessages}（未读 ${stats.unreadMessages}） · 今日已发 ${stats.sentToday}/${user.quotaSendPerDay}`;
-  line3.append(statLine);
+  const parts = [];
+  if (!sameAsTitle) {
+    parts.push(boxes.length > 0 ? boxes.map((b) => b.address).join(", ") : "尚未分配邮箱");
+  }
+  parts.push(`收件 ${stats.totalMessages}（未读 ${stats.unreadMessages}）`);
+  parts.push(`今日已发 ${stats.sentToday}/${user.quotaSendPerDay}`);
 
-  card.append(line1, line2, line3);
-  card.addEventListener("click", () => selectUser(user.id));
-  return card;
+  const sub = document.createElement("div");
+  sub.className = "entity-sub";
+  sub.textContent = parts.join(" · ");
+
+  copy.append(title, sub);
+  main.append(avatar, copy);
+
+  const right = document.createElement("div");
+  right.className = "entity-right";
+  const chevron = document.createElement("span");
+  chevron.textContent = "管理 ›";
+  right.append(chevron);
+
+  row.append(main, right);
+  row.addEventListener("click", () => selectUser(user.id));
+  return row;
 }
 
-export function openCreateUserCard(options = {}) {
+export function openCreateUserView() {
   state.creatingUser = true;
   state.selectedUserId = "";
   clearCreateUserFeedback();
-  const createCard = document.querySelector("#user-create-card");
-  const detailWrap = document.querySelector("#user-detail-wrap");
-  if (createCard) createCard.hidden = false;
-  if (detailWrap) detailWrap.hidden = true;
   populateDomainSelect(document.querySelector("#uc-mb-domain"));
-  for (const el of userCards()) el.classList.remove("selected");
-  if (!options.keepListOnNarrow) setMobilePane("detail");
+  const listView = document.querySelector("#users-list-view");
+  const detailWrap = document.querySelector("#user-detail-wrap");
+  const createView = document.querySelector("#user-create-view");
+  if (listView) listView.hidden = true;
+  if (detailWrap) detailWrap.hidden = true;
+  if (createView) createView.hidden = false;
+  document.querySelector("#uc-username")?.focus();
 }
 
-export function selectUser(userId, options = {}) {
+export function closeCreateUserView() {
+  state.creatingUser = false;
+  const createView = document.querySelector("#user-create-view");
+  const listView = document.querySelector("#users-list-view");
+  if (createView) createView.hidden = true;
+  if (listView && !state.selectedUserId) listView.hidden = false;
+}
+
+export function closeUserDetail() {
+  state.selectedUserId = "";
+  const listView = document.querySelector("#users-list-view");
+  const detailWrap = document.querySelector("#user-detail-wrap");
+  if (listView) listView.hidden = false;
+  if (detailWrap) {
+    detailWrap.replaceChildren();
+    detailWrap.hidden = true;
+  }
+}
+
+export function selectUser(userId) {
   const user = state.usersList.find((u) => u.id === userId);
   if (!user) return;
-  state.creatingUser = false;
   state.selectedUserId = userId;
-  const createCard = document.querySelector("#user-create-card");
-  const detailWrap = document.querySelector("#user-detail-wrap");
-  if (createCard) createCard.hidden = true;
-  if (detailWrap) detailWrap.hidden = false;
-  for (const el of userCards()) {
-    el.classList.toggle("selected", el.dataset.id === userId);
-  }
   renderUserDetail(user);
-  if (!options.keepListOnNarrow) setMobilePane("detail");
 }
 
 export function fillCreateRandomPassword() {
@@ -357,7 +366,7 @@ export async function submitCreateUser() {
     if (credText) credText.textContent = state.lastCreatedCredentials;
     if (credBox) credBox.hidden = false;
 
-    setFormError(document.querySelector("#uc-form-error"), "");
+    setFormError(errEl, "");
     const form = document.querySelector("#user-create-form");
     if (form) form.reset();
     const quotaEl = document.querySelector("#uc-quota");
@@ -367,7 +376,7 @@ export async function submitCreateUser() {
     await refreshUsersDataOnly();
   } catch (err) {
     const message = "创建失败: " + explain(err);
-    setFormError(document.querySelector("#uc-form-error"), message);
+    setFormError(errEl, message);
     toast(message);
   } finally {
     if (btn) btn.disabled = false;
@@ -392,60 +401,124 @@ function requiresOwnerForUser(user) {
   return user.role === "admin" && state.sessionUserId !== "owner" && user.id !== state.sessionUserId;
 }
 
-export function renderUserDetail(user) {
+function buildSettingRow(name, desc, controlEl, options = {}) {
+  const row = document.createElement("div");
+  row.className = "setting-row";
+  const copy = document.createElement("div");
+  copy.className = "setting-copy";
+  const title = document.createElement("div");
+  title.className = options.danger ? "setting-name is-danger" : "setting-name";
+  title.textContent = name;
+  copy.append(title);
+  if (desc) {
+    const descEl = document.createElement("div");
+    descEl.className = "setting-desc";
+    descEl.textContent = desc;
+    copy.append(descEl);
+  }
+  const ctrl = document.createElement("div");
+  ctrl.className = options.auto ? "setting-control is-auto" : options.wide ? "setting-control is-wide" : "setting-control";
+  if (Array.isArray(controlEl)) ctrl.append(...controlEl);
+  else ctrl.append(controlEl);
+  row.append(copy, ctrl);
+  return row;
+}
+
+export function renderUserDetail(user, activeTab = "profile") {
+  const listView = document.querySelector("#users-list-view");
   const wrap = document.querySelector("#user-detail-wrap");
   if (!wrap) return;
+  if (listView) listView.hidden = true;
+  wrap.hidden = false;
   wrap.replaceChildren();
 
-  // 1. 基本资料与状态配额卡片
-  const profileBlock = document.createElement("section");
-  profileBlock.className = "block";
-  profileBlock.dataset.group = "users";
+  const ownerOnly = requiresOwnerForUser(user);
+  const boxes = Array.isArray(user.mailboxes) ? user.mailboxes : [];
 
-  const head = document.createElement("div");
-  head.className = "block-head";
+  const backBtn = document.createElement("button");
+  backBtn.type = "button";
+  backBtn.className = "crumb-back";
+  backBtn.textContent = "← 成员与权限";
+  backBtn.addEventListener("click", () => {
+    closeUserDetail();
+    renderUsersStream();
+  });
+
+  const head = document.createElement("header");
+  head.className = "settings-head";
   const headText = document.createElement("div");
-  const h2 = document.createElement("h2");
-  h2.textContent = user.displayName ? `${user.displayName} (${user.username})` : user.username;
+  const h1 = document.createElement("h1");
+  h1.textContent = user.displayName ? `${user.displayName} (${user.username})` : user.username;
   const sub = document.createElement("p");
   sub.className = "muted";
   const lastSeen = user.lastLoginAt ? `最近登录 ${formatFullTime(user.lastLoginAt)}` : "尚未登录";
   const stats = user.stats || { totalMessages: 0, unreadMessages: 0, sentToday: 0, totalSent: 0 };
   sub.textContent = `${lastSeen} · 收件 ${stats.totalMessages} 封 · 累计发出 ${stats.totalSent} 封`;
-  headText.append(h2, sub);
+  headText.append(h1, sub);
 
-  const headTools = document.createElement("div");
-  headTools.className = "page-tools";
-  const ownerOnly = requiresOwnerForUser(user);
   const toggleStatusBtn = document.createElement("button");
   toggleStatusBtn.type = "button";
   toggleStatusBtn.className = user.status === "active" ? "btn-sm btn-danger-ghost" : "btn-sm";
   toggleStatusBtn.textContent = user.status === "active" ? "停用账号" : "恢复启用";
   toggleStatusBtn.disabled = ownerOnly;
   if (ownerOnly) toggleStatusBtn.title = "仅主管理员可管理协同管理员";
-  toggleStatusBtn.addEventListener("click", () => void toggleUserStatus(user, toggleStatusBtn));
-  headTools.append(toggleStatusBtn);
-  head.append(headText, headTools);
+  toggleStatusBtn.addEventListener("click", () => void toggleUserStatus(user, toggleStatusBtn, activeTab));
+  head.append(headText, toggleStatusBtn);
 
-  const nameRowEl = fieldRow("显示名称");
+  // 二级分段 Tab：基本资料 / 邮箱分配 / 安全与记录
+  const tabsBar = document.createElement("div");
+  tabsBar.className = "seg-tabs";
+  const tabDefs = [
+    { id: "profile", label: "基本资料" },
+    { id: "boxes", label: `邮箱分配 (${boxes.length})` },
+    { id: "security", label: "安全与记录" },
+  ];
+
+  const panels = {
+    profile: buildProfileTab(user, ownerOnly),
+    boxes: buildBoxesTab(user, boxes, ownerOnly),
+    security: buildSecurityTab(user, ownerOnly),
+  };
+
+  for (const def of tabDefs) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "seg-tab" + (def.id === activeTab ? " active" : "");
+    btn.textContent = def.label;
+    btn.addEventListener("click", () => {
+      tabsBar.querySelectorAll(".seg-tab").forEach((t) => t.classList.remove("active"));
+      btn.classList.add("active");
+      for (const [k, panel] of Object.entries(panels)) {
+        panel.hidden = k !== def.id;
+      }
+    });
+    tabsBar.append(btn);
+  }
+
+  for (const [k, panel] of Object.entries(panels)) {
+    panel.hidden = k !== activeTab;
+  }
+
+  wrap.append(backBtn, head, tabsBar, panels.profile, panels.boxes, panels.security);
+}
+
+function buildProfileTab(user, ownerOnly) {
+  const panel = document.createElement("div");
+  const list = document.createElement("div");
+  list.className = "setting-list";
+
   const nameInput = document.createElement("input");
   nameInput.value = user.displayName || "";
   nameInput.maxLength = 40;
-  nameInput.placeholder = "发信默认称呼，可空";
-  nameRowEl.append(nameInput);
+  nameInput.placeholder = "可空";
 
-  const recRowEl = fieldRow("密保邮箱");
   const recInput = document.createElement("input");
   recInput.value = user.recoveryEmail || "";
   recInput.maxLength = 254;
-  recInput.placeholder = "接收重置密码验证码，可空";
-  recRowEl.append(recInput);
+  recInput.placeholder = "可空";
 
-  const roleRowEl = fieldRow("角色与配额");
-  const roleInline = document.createElement("div");
-  roleInline.className = "inline-row";
   const roleSelect = document.createElement("select");
-  roleSelect.className = "field-select-fit";
+  roleSelect.style.width = "136px";
   const optMember = document.createElement("option");
   optMember.value = "member";
   optMember.textContent = "普通成员";
@@ -455,25 +528,26 @@ export function renderUserDetail(user) {
   roleSelect.append(optMember, optAdmin);
   roleSelect.value = user.role;
 
-  const quotaCaption = document.createElement("span");
-  quotaCaption.className = "muted";
-  quotaCaption.textContent = "每日发信上限";
   const quotaInput = document.createElement("input");
   quotaInput.className = "field-narrow";
   quotaInput.inputMode = "numeric";
   quotaInput.value = String(user.quotaSendPerDay ?? 100);
-  roleInline.append(roleSelect, quotaCaption, quotaInput);
-  roleRowEl.append(roleInline);
+  quotaInput.title = "每日发信上限";
 
-  const notesRowEl = fieldRow("备注");
   const notesInput = document.createElement("input");
   notesInput.value = user.notes || "";
   notesInput.maxLength = 500;
-  notesInput.placeholder = "管理备注，可空";
-  notesRowEl.append(notesInput);
+  notesInput.placeholder = "仅管理员可见";
 
-  const saveActions = document.createElement("div");
-  saveActions.className = "inline-row";
+  list.append(
+    buildSettingRow("显示名称", "对外发信时的默认发件人称呼。", nameInput),
+    buildSettingRow("密保邮箱", "用于自助接收重置密码验证码。", recInput),
+    buildSettingRow("角色与每日发信上限", "普通成员仅访问已分配邮箱。", [roleSelect, quotaInput], { auto: true }),
+    buildSettingRow("管理备注", "", notesInput),
+  );
+
+  const actions = document.createElement("div");
+  actions.className = "setting-actions-bar";
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "btn-fit";
@@ -500,66 +574,70 @@ export function renderUserDetail(user) {
       });
       toast("成员资料已更新");
       await refreshUsersDataOnly();
-      renderUserDetail(res.user);
+      renderUserDetail(res.user, "profile");
     } catch (err) {
       toast("更新失败: " + explain(err));
     } finally {
       saveBtn.disabled = ownerOnly;
     }
   });
-  saveActions.append(saveBtn);
+  actions.append(saveBtn);
 
-  profileBlock.append(head, nameRowEl, recRowEl, roleRowEl, notesRowEl, saveActions);
+  panel.append(list, actions);
+  return panel;
+}
 
-  // 2. 邮箱与整域分配卡片
-  const boxBlock = document.createElement("section");
-  boxBlock.className = "block";
-  boxBlock.dataset.group = "users";
-  const boxHead = document.createElement("div");
-  const boxTitle = document.createElement("h2");
-  boxTitle.textContent = "已分配邮箱";
-  const boxDesc = document.createElement("p");
-  boxDesc.className = "muted";
-  boxDesc.textContent = ALLOC_HINT + " 填 * 做整域。";
-  boxHead.append(boxTitle, boxDesc);
-  boxBlock.append(boxHead);
+function buildBoxesTab(user, boxes, ownerOnly) {
+  const panel = document.createElement("div");
 
-  const boxes = Array.isArray(user.mailboxes) ? user.mailboxes : [];
+  const list = document.createElement("div");
+  list.className = "setting-list";
   if (boxes.length === 0) {
-    const emptyP = document.createElement("p");
-    emptyP.className = "muted";
-    emptyP.textContent = "暂未分配邮箱。";
-    boxBlock.append(emptyP);
+    const empty = document.createElement("p");
+    empty.className = "empty-inline";
+    empty.textContent = "暂未分配邮箱。";
+    list.append(empty);
   } else {
     for (const box of boxes) {
-      boxBlock.append(createAllocationRow(user, box));
+      list.append(createAllocationRow(user, box));
     }
   }
 
-  const addBoxForm = document.createElement("div");
-  addBoxForm.className = "inline-row";
+  const addTitle = document.createElement("div");
+  addTitle.className = "section-title";
+  addTitle.textContent = "分配新邮箱";
+
+  const addBox = document.createElement("div");
+  addBox.className = "setting-list";
+
   const localInput = document.createElement("input");
   localInput.className = "field-narrow";
   localInput.placeholder = "前缀或 *";
   localInput.maxLength = 64;
+
   const atSign = document.createElement("span");
   atSign.className = "muted";
   atSign.textContent = "@";
+
   const domainSelect = document.createElement("select");
   domainSelect.className = "field-select-fit";
   populateDomainSelect(domainSelect);
+
   const aliasInput = document.createElement("input");
   aliasInput.placeholder = "发件称呼，可空";
   aliasInput.maxLength = 40;
+
   const addBoxBtn = document.createElement("button");
   addBoxBtn.type = "button";
   addBoxBtn.className = "btn-fit";
   addBoxBtn.textContent = "分配";
   addBoxBtn.disabled = ownerOnly;
   if (ownerOnly) addBoxBtn.title = "仅主管理员可管理协同管理员";
+
   const allocError = document.createElement("p");
   allocError.className = "form-error";
   allocError.hidden = true;
+
   addBoxBtn.addEventListener("click", async () => {
     const lp = localInput.value.trim().toLowerCase();
     const dm = domainSelect.value.trim().toLowerCase();
@@ -587,12 +665,10 @@ export function renderUserDetail(user) {
           canSend: true,
         },
       });
-      localInput.value = "";
-      aliasInput.value = "";
       toast("邮箱已分配");
       await refreshUsersDataOnly();
       const refreshed = state.usersList.find((u) => u.id === user.id);
-      if (refreshed) renderUserDetail(refreshed);
+      if (refreshed) renderUserDetail(refreshed, "boxes");
     } catch (err) {
       const message = "分配失败: " + explain(err);
       setFormError(allocError, message);
@@ -601,38 +677,39 @@ export function renderUserDetail(user) {
       addBoxBtn.disabled = ownerOnly;
     }
   });
-  addBoxForm.append(localInput, atSign, domainSelect, aliasInput, addBoxBtn);
-  boxBlock.append(addBoxForm, allocError);
 
-  // 3. 安全操作卡片（重置密码 + 删除账号）
-  const secBlock = document.createElement("section");
-  secBlock.className = "block";
-  secBlock.dataset.group = "users";
-  const secHead = document.createElement("div");
-  const secTitle = document.createElement("h2");
-  secTitle.textContent = "安全与清理";
-  const secDesc = document.createElement("p");
-  secDesc.className = "muted";
-  secDesc.textContent = "重置密码或删除账号会立即退出该成员在所有设备上的登录态。删除账号不会销毁磁盘上的历史原始邮件。";
-  secHead.append(secTitle, secDesc);
+  addBox.append(
+    buildSettingRow("地址规则", "支持精确邮箱（含 +tag）、前缀通配或 * 整域。", [localInput, atSign, domainSelect], { auto: true }),
+    buildSettingRow("发件称呼", "可选，留空沿用成员显示名称。", [aliasInput, addBoxBtn], { wide: true }),
+  );
 
-  const passRow = document.createElement("div");
-  passRow.className = "inline-row";
+  panel.append(list, addTitle, addBox, allocError);
+  return panel;
+}
+
+function buildSecurityTab(user, ownerOnly) {
+  const panel = document.createElement("div");
+
+  const list = document.createElement("div");
+  list.className = "setting-list";
+
   const newPassInput = document.createElement("input");
   newPassInput.type = "text";
-  newPassInput.placeholder = "输入至少 8 位新密码";
+  newPassInput.placeholder = "至少 8 位新密码";
   newPassInput.maxLength = 200;
+
   const genBtn = document.createElement("button");
   genBtn.type = "button";
-  genBtn.className = "btn-fit ghost";
-  genBtn.textContent = "随机生成";
+  genBtn.className = "btn-sm";
+  genBtn.textContent = "随机";
   genBtn.addEventListener("click", () => {
     newPassInput.value = generateRandomPassword(14);
   });
+
   const resetPassBtn = document.createElement("button");
   resetPassBtn.type = "button";
   resetPassBtn.className = "btn-fit";
-  resetPassBtn.textContent = "重置密码";
+  resetPassBtn.textContent = "重置";
   resetPassBtn.disabled = ownerOnly;
   if (ownerOnly) resetPassBtn.title = "仅主管理员可管理协同管理员";
   resetPassBtn.addEventListener("click", async () => {
@@ -655,20 +732,17 @@ export function renderUserDetail(user) {
       resetPassBtn.disabled = ownerOnly;
     }
   });
-  passRow.append(newPassInput, genBtn, resetPassBtn);
 
-  const delRow = document.createElement("div");
-  delRow.className = "inline-row";
   const cannotRevokeSessions = user.role === "admin" && state.sessionUserId !== "owner";
-  const revokeSessionsBtn = document.createElement("button");
-  revokeSessionsBtn.type = "button";
-  revokeSessionsBtn.className = "btn-sm btn-danger-ghost";
-  revokeSessionsBtn.textContent = "退出该账号的登录";
-  revokeSessionsBtn.disabled = cannotRevokeSessions;
-  if (cannotRevokeSessions) revokeSessionsBtn.title = "仅主管理员可管理协同管理员";
-  revokeSessionsBtn.addEventListener("click", async () => {
+  const revokeBtn = document.createElement("button");
+  revokeBtn.type = "button";
+  revokeBtn.className = "btn-sm";
+  revokeBtn.textContent = "注销全部会话";
+  revokeBtn.disabled = cannotRevokeSessions;
+  if (cannotRevokeSessions) revokeBtn.title = "仅主管理员可管理协同管理员";
+  revokeBtn.addEventListener("click", async () => {
     if (!(await askConfirm(`立即退出 ${user.username} 在所有设备上的登录？`))) return;
-    revokeSessionsBtn.disabled = true;
+    revokeBtn.disabled = true;
     try {
       const res = await request("/v1/users/" + encodeURIComponent(user.id) + "/sessions/revoke", {
         method: "POST",
@@ -679,33 +753,29 @@ export function renderUserDetail(user) {
     } catch (err) {
       toast("操作失败: " + explain(err));
     } finally {
-      revokeSessionsBtn.disabled = cannotRevokeSessions;
+      revokeBtn.disabled = cannotRevokeSessions;
     }
   });
 
   const delBtn = document.createElement("button");
   delBtn.type = "button";
   delBtn.className = "btn-sm btn-danger";
-  delBtn.textContent = "删除此账号";
+  delBtn.textContent = "删除账号";
   delBtn.disabled = ownerOnly;
   if (ownerOnly) delBtn.title = "仅主管理员可管理协同管理员";
   delBtn.addEventListener("click", () => void handleRemoveUser(user));
-  delRow.append(revokeSessionsBtn, delBtn);
 
-  secBlock.append(secHead, passRow, delRow);
+  list.append(
+    buildSettingRow("重置登录密码", "生效后立即使该账号已有会话失效。", [newPassInput, genBtn, resetPassBtn], { wide: true }),
+    buildSettingRow("强制下线", "注销该账号在所有设备上的登录态。", revokeBtn, { auto: true }),
+    buildSettingRow("删除此账号", "移除登录凭证与邮箱分配，历史原文保留。", delBtn, { auto: true, danger: true }),
+  );
 
-  const auditBlock = document.createElement("section");
-  auditBlock.className = "block";
-  auditBlock.dataset.group = "users";
+  // 操作审计记录
   const auditHead = document.createElement("div");
-  auditHead.className = "block-head";
-  const auditText = document.createElement("div");
-  const auditTitle = document.createElement("h2");
+  auditHead.className = "section-heading";
+  const auditTitle = document.createElement("h3");
   auditTitle.textContent = "操作记录";
-  const auditDesc = document.createElement("p");
-  auditDesc.className = "muted";
-  auditDesc.textContent = "这个账号做过的登录、发信和设置变更。";
-  auditText.append(auditTitle, auditDesc);
   const actionSelect = document.createElement("select");
   actionSelect.className = "field-select-fit";
   actionSelect.title = "按动作筛选";
@@ -720,7 +790,8 @@ export function renderUserDetail(user) {
     opt.textContent = label;
     actionSelect.append(opt);
   }
-  auditHead.append(auditText, actionSelect);
+  auditHead.append(auditTitle, actionSelect);
+
   const wrapTable = document.createElement("div");
   wrapTable.className = "audit-table-wrap";
   const table = document.createElement("table");
@@ -736,13 +807,14 @@ export function renderUserDetail(user) {
   const tbody = document.createElement("tbody");
   table.append(thead, tbody);
   wrapTable.append(table);
-  auditBlock.append(auditHead, wrapTable);
+
   actionSelect.addEventListener("change", () => {
     void loadMemberAudit(user.username, actionSelect.value, tbody);
   });
 
-  wrap.append(profileBlock, boxBlock, secBlock, auditBlock);
+  panel.append(list, auditHead, wrapTable);
   void loadMemberAudit(user.username, "", tbody);
+  return panel;
 }
 
 function renderAuditTable(tbody, items) {
@@ -800,25 +872,26 @@ async function loadMemberAudit(username, action, tbody) {
 function createAllocationRow(user, box) {
   const ownerOnly = requiresOwnerForUser(user);
   const row = document.createElement("div");
-  row.className = "alloc-row";
+  row.className = "entity-row";
 
-  const left = document.createElement("div");
-  left.className = "step-copy";
-  const addr = document.createElement("span");
-  addr.className = "alloc-addr";
+  const copy = document.createElement("div");
+  copy.className = "entity-copy";
+  const addr = document.createElement("div");
+  addr.className = "entity-title mono-cell";
   addr.textContent = box.address;
-  const meta = document.createElement("span");
-  meta.className = "muted";
+  const meta = document.createElement("div");
+  meta.className = "entity-sub";
   const scopeNote =
     box.localpart === "*"
       ? "整域接收"
       : typeof box.localpart === "string" && box.localpart.endsWith("*")
-        ? "前缀通配（字面起首匹配）"
-        : `精确邮箱（含 ${box.localpart}+* 子地址）`;
-  const dkimNote = box.dkimSigned ? "已配 DKIM" : "未配 DKIM";
-  const nameNote = box.displayName ? `称呼：${box.displayName}` : "未设专属称呼";
-  meta.textContent = `${scopeNote} · ${dkimNote} · ${nameNote}`;
-  left.append(addr, meta);
+        ? "前缀通配"
+        : `精确邮箱（含 ${box.localpart}+tag）`;
+  const extras = [scopeNote];
+  if (!box.dkimSigned) extras.push("无 DKIM");
+  if (box.displayName) extras.push(`称呼：${box.displayName}`);
+  meta.textContent = extras.join(" · ");
+  copy.append(addr, meta);
 
   const right = document.createElement("div");
   right.className = "step-actions";
@@ -862,7 +935,7 @@ function createAllocationRow(user, box) {
       toast("已收回 " + box.address);
       await refreshUsersDataOnly();
       const refreshed = state.usersList.find((u) => u.id === user.id);
-      if (refreshed) renderUserDetail(refreshed);
+      if (refreshed) renderUserDetail(refreshed, "boxes");
     } catch (err) {
       toast("收回失败: " + explain(err));
     } finally {
@@ -871,11 +944,11 @@ function createAllocationRow(user, box) {
   });
 
   right.append(sendLabel, revokeBtn);
-  row.append(left, right);
+  row.append(copy, right);
   return row;
 }
 
-async function toggleUserStatus(user, btn) {
+async function toggleUserStatus(user, btn, activeTab) {
   const nextStatus = user.status === "active" ? "disabled" : "active";
   if (
     nextStatus === "disabled" &&
@@ -892,7 +965,7 @@ async function toggleUserStatus(user, btn) {
     });
     toast(nextStatus === "disabled" ? "账号已停用" : "账号已恢复启用");
     await refreshUsersDataOnly();
-    renderUserDetail(res.user);
+    renderUserDetail(res.user, activeTab);
   } catch (err) {
     toast("状态修改失败: " + explain(err));
   } finally {
@@ -905,19 +978,9 @@ async function handleRemoveUser(user) {
   try {
     await request("/v1/users/" + encodeURIComponent(user.id), { method: "DELETE" });
     toast("已删除账号 " + user.username);
-    state.selectedUserId = "";
+    closeUserDetail();
     await loadUsersPage();
   } catch (err) {
     toast("删除失败: " + explain(err));
   }
-}
-
-function fieldRow(label) {
-  const row = document.createElement("label");
-  row.className = "name-row";
-  const key = document.createElement("span");
-  key.className = "name-key";
-  key.textContent = label;
-  row.append(key);
-  return row;
 }

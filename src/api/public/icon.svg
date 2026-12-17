@@ -1,5 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#09090b"/>
-  <rect x="12" y="18" width="40" height="28" rx="4" fill="none" stroke="#f4f4f5" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m13 21 19 13 19-13" fill="none" stroke="#f4f4f5" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <mask id="perf">
+      <rect x="9" y="9" width="46" height="46" fill="#fff"/>
+      <g fill="#000">
+        <circle cx="13.6" cy="9" r="2.3"/><circle cx="20.9" cy="9" r="2.3"/><circle cx="28.3" cy="9" r="2.3"/>
+        <circle cx="35.7" cy="9" r="2.3"/><circle cx="43.1" cy="9" r="2.3"/><circle cx="50.4" cy="9" r="2.3"/>
+        <circle cx="13.6" cy="55" r="2.3"/><circle cx="20.9" cy="55" r="2.3"/><circle cx="28.3" cy="55" r="2.3"/>
+        <circle cx="35.7" cy="55" r="2.3"/><circle cx="43.1" cy="55" r="2.3"/><circle cx="50.4" cy="55" r="2.3"/>
+        <circle cx="9" cy="13.6" r="2.3"/><circle cx="9" cy="20.9" r="2.3"/><circle cx="9" cy="28.3" r="2.3"/>
+        <circle cx="9" cy="35.7" r="2.3"/><circle cx="9" cy="43.1" r="2.3"/><circle cx="9" cy="50.4" r="2.3"/>
+        <circle cx="55" cy="13.6" r="2.3"/><circle cx="55" cy="20.9" r="2.3"/><circle cx="55" cy="28.3" r="2.3"/>
+        <circle cx="55" cy="35.7" r="2.3"/><circle cx="55" cy="43.1" r="2.3"/><circle cx="55" cy="50.4" r="2.3"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#141414"/>
+  <rect x="9" y="9" width="46" height="46" fill="#efefef" mask="url(#perf)"/>
+  <g fill="none" stroke="#141414" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="18" y="23" width="28" height="20" rx="2.5"/>
+    <path d="M19.5 25 32 34 44.5 25"/>
+  </g>
+  <circle cx="46" cy="22.5" r="4.6" fill="#4c9aff" stroke="#efefef" stroke-width="2"/>
 </svg>
