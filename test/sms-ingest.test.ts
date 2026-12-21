@@ -60,7 +60,7 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
       method: "POST",
       url: "/v1/ingest/sms",
       payload: {
-        device: "redmi-note11",
+        device: "phone",
         smsId: 1,
         from: "10086",
         text: "test",
@@ -74,7 +74,7 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
       url: "/v1/ingest/sms",
       headers: { authorization: "Bearer wrong-token" },
       payload: {
-        device: "redmi-note11",
+        device: "phone",
         smsId: 1,
         from: "10086",
         text: "test",
@@ -89,7 +89,7 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
 
     const cfgRes = await app.inject({
       method: "GET",
-      url: "/v1/ingest/sms/config?device=redmi-note11&slot=sim1",
+      url: "/v1/ingest/sms/config?device=phone&slot=sim1",
       headers: { authorization: `Bearer ${smsToken}` },
     });
     assert.equal(cfgRes.statusCode, 200);
@@ -106,7 +106,7 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
       url: "/v1/ingest/sms",
       headers: { authorization: `Bearer ${smsToken}` },
       payload: {
-        device: "Redmi-Note11",
+        device: "Phone",
         smsId: 42,
         from: "106933818222266",
         slot: "sim1",
@@ -140,18 +140,18 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
       auth_result: string | null;
     };
     assert.equal(row.received_at, receivedSec * 1000);
-    assert.deepEqual(JSON.parse(row.envelope_to), ["redmi-note11-sim1@sms.local"]);
+    assert.deepEqual(JSON.parse(row.envelope_to), ["phone-sim1@sms.local"]);
     assert.deepEqual(JSON.parse(row.domains), ["sms.local"]);
-    assert.match(row.message_id, /^sms-redmi-note11-42-[0-9a-f]{10}@sms\.local$/);
+    assert.match(row.message_id, /^sms-phone-42-[0-9a-f]{10}@sms\.local$/);
     assert.equal(row.auth_result, null);
 
     // Stored raw EML has expected headers and survives decompression check
     const rawText = (await readRaw(dir, row.raw_path, gzipCodec(), row.sha256)).toString("utf8");
     assert.match(rawText, /^X-Flytrap-Channel: sms$/m);
-    assert.match(rawText, /^X-Flytrap-Device: Redmi-Note11$/m);
+    assert.match(rawText, /^X-Flytrap-Device: Phone$/m);
     assert.match(rawText, /^X-Flytrap-Sms-Id: 42$/m);
     assert.match(rawText, /^X-Flytrap-Slot: sim1$/m);
-    assert.match(rawText, /^Message-ID: <sms-redmi-note11-42-[0-9a-f]{10}@sms\.local>$/m);
+    assert.match(rawText, /^Message-ID: <sms-phone-42-[0-9a-f]{10}@sms\.local>$/m);
 
     // Idempotent retry with ISO timestamp / identical smsId returns duplicate: true and adds no DB rows or jobs
     const dupIso = await app.inject({
@@ -159,7 +159,7 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
       url: "/v1/ingest/sms",
       headers: { authorization: `Bearer ${smsToken}` },
       payload: {
-        device: "Redmi-Note11",
+        device: "Phone",
         smsId: "42",
         from: "106933818222266",
         slot: "sim1",
@@ -226,7 +226,7 @@ test("sms ingest verifies bearer auth, bypasses CSRF, deduplicates idempotently,
     }
 
     assert.match(seenUserMessage, /CHANNEL: sms/);
-    assert.match(seenUserMessage, /SMS_META: device=Redmi-Note11 slot=sim1/);
+    assert.match(seenUserMessage, /SMS_META: device=Phone slot=sim1/);
     assert.equal(pushed.length, 1);
     assert.equal(pushed[0]?.label, "legit");
     assert.equal(pushed[0]?.otp, "482910");

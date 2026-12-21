@@ -26,13 +26,7 @@
 - 仓库即当前目录，远程 `https://github.com/wvvu/flytrap.git`。新对话动手前先 `git fetch` 核对本地与 `origin/dev`；日常改动直接进 `dev`，验证通过后推送 `origin/dev`。
 - 改完运行 `npm test` 和 `npm run typecheck`；只改 `src/api/public/` 时跑 `npm run test:ui && npm run typecheck` 即可，视觉效果留给浏览器核验。
 - `test/ui.test.ts` 只守安全与架构底线（沙箱、CSP、无 `innerHTML`、鉴权拦截、路径穿越、文案禁忌），不在里面写页面文案、色号、元素顺序、CSS 数值类易碎断言。
-- Windows 本地 `MAIL_DATA_DIR` 用 `./data`。本地挂真实备份库调试时，优先用 `ROLES=api` 与 `CLASSIFIER=fake`，避免触发外发或消耗 AI 额度。`.env`、`data/`、`sketch.html`、`docs/` 留在工作区不入库。
-
-## 远端 host173
-
-- 主机 `mail.srrrs.com`，SSH 别名 `host173`。
-- `/srv/flytrap` 跟踪 `origin/main`（面板 `127.0.0.1:8080`），`/srv/flytrap-dev` 跟踪 `origin/dev`（容器 `flytrap-dev`，面板 `127.0.0.1:8081`）。两者均有 `flytrap-autoupdate.timer` 每分钟执行 `scripts/auto-sync.sh`（`git pull --ff-only`）；改动仅涉及 `src/api/public`、`docs` 或 markdown 时不重建镜像，其余重建并重启容器。
-- 宿主机 `docker-compose.override.yml` 已在 `.gitignore` 中，保留不覆盖（负责主机 `25 → 2525` 映射与 `src/api/public` 只读挂载）；HTTPS 由 Caddy 终结，健康检查接口为 `GET http://127.0.0.1:8080/healthz`。
+- Windows 本地 `MAIL_DATA_DIR` 用 `./data`。本地挂真实备份库调试时，优先用 `ROLES=api` 与 `CLASSIFIER=fake`，避免触发外发或消耗 AI 额度。`.env`、`data/`、`sketch.html`、`docs/` 留在工作区不入库。主机名、部署路径和端口记在本机，不写入仓库。
 
 ## 版本与发布
 

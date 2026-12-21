@@ -84,15 +84,22 @@ export function syncListLabel() {
   }
 }
 
+function displayLabel(label) {
+  if (label === "malware") return "phish";
+  if (label === "gray") return "legit";
+  return label;
+}
+
 export function staysInList(newLabel) {
+  const norm = displayLabel(newLabel);
   if (state.currentView === "inbox") {
-    return newLabel === (state.inboxPromoOnly ? "unsolicited-admin" : "legit");
+    return norm === (state.inboxPromoOnly ? "unsolicited-admin" : "legit");
   }
   if (state.currentView !== "spam") return true;
   const filter = filterSelect ? filterSelect.value : "not-legit";
   if (!filter) return true;
-  if (filter === "not-legit") return Boolean(newLabel) && newLabel !== "legit";
-  return newLabel === filter;
+  if (filter === "not-legit") return Boolean(norm) && norm !== "legit";
+  return norm === filter;
 }
 
 export function appendScopeParams(params) {
@@ -172,6 +179,7 @@ export async function loadMessagesPage(replace, token) {
   }
   appendScopeParams(params);
   if (state.starredOnly && state.currentView === "inbox") params.set("starred", "true");
+  if (state.unreadOnly && state.currentView === "inbox") params.set("unread", "true");
   params.set("limit", "40");
   if (!replace && state.cursor) params.set("cursor", state.cursor);
 
@@ -184,7 +192,13 @@ export async function loadMessagesPage(replace, token) {
 
     if (replace && items.length === 0) {
       noticeEl.textContent =
-        state.currentView === "trash" ? "垃圾桶空空如也" : state.starredOnly ? "没有星标邮件" : "没有匹配的邮件";
+        state.currentView === "trash"
+          ? "垃圾桶空空如也"
+          : state.unreadOnly && state.currentView === "inbox"
+            ? "没有未读邮件"
+            : state.starredOnly
+              ? "没有星标邮件"
+              : "没有匹配的邮件";
     }
 
     for (const item of items) {
@@ -283,11 +297,12 @@ export function createMailListItem(item) {
 
   const tag = document.createElement("span");
   tag.className = "verdict-tag";
-  tag.dataset.label = item.label || "none";
-  const named = Boolean(item.label) && item.label !== "legit";
+  const shownLabel = displayLabel(item.label);
+  tag.dataset.label = shownLabel || "none";
+  const named = Boolean(shownLabel) && shownLabel !== "legit";
   tag.hidden = !named;
   if (item.manualOverride) tag.dataset.manual = "1";
-  tag.textContent = named ? labelName(item.label) + (item.manualOverride ? " 已改" : "") : "";
+  tag.textContent = named ? labelName(shownLabel) + (item.manualOverride ? " 已改" : "") : "";
 
   badges.hidden = !named && !hasOtp;
   badges.append(tag);
@@ -431,13 +446,13 @@ export async function selectMail(id, options = {}) {
     if (btnReclassify) btnReclassify.hidden = isTrashed;
 
     const storedLabel = typeof detail.aiResult?.label === "string" ? detail.aiResult.label : "";
-    const label = storedLabel || "legit";
+    const label = displayLabel(storedLabel) || "legit";
     if (detailVerdictSelect) {
       detailVerdictSelect.value = label;
       detailVerdictSelect.dataset.label = label;
     }
     const confidence = typeof detail.aiResult?.confidence === "number" ? detail.aiResult.confidence : 0;
-    const showProb = Boolean(storedLabel) && storedLabel !== "legit";
+    const showProb = Boolean(storedLabel) && label !== "legit";
     const confidenceChip = document.querySelector(".confidence-chip");
     if (confidenceChip) confidenceChip.hidden = !showProb;
     if (detailModelVerdict) {
@@ -492,26 +507,20 @@ export async function selectMail(id, options = {}) {
     attachmentsList.replaceChildren();
     const attachments = detail.attachments || [];
     attachmentCountEl.textContent = String(attachments.length);
-    if (attachments.length === 0) {
-      const emptyAtt = document.createElement("span");
-      emptyAtt.className = "muted";
-      emptyAtt.textContent = "没有附件";
-      attachmentsList.append(emptyAtt);
-    } else {
-      for (const att of attachments) {
-        const attItem = document.createElement("div");
-        attItem.className = "attachment-item";
-        const attName = document.createElement("span");
-        attName.textContent = att.filename || att.sha256;
-        const attDl = document.createElement("a");
-        attDl.className = "btn-sm";
-        attDl.href = "/v1/attachments/" + encodeURIComponent(att.sha256);
-        attDl.target = "_blank";
-        attDl.download = att.filename || att.sha256;
-        attDl.textContent = "下载 (" + formatBytes(att.sizeBytes) + ")";
-        attItem.append(attName, attDl);
-        attachmentsList.append(attItem);
-      }
+    if (sectionAttachments) sectionAttachments.classList.toggle("has-items", attachments.length > 0);
+    for (const att of attachments) {
+      const attItem = document.createElement("div");
+      attItem.className = "attachment-item";
+      const attName = document.createElement("span");
+      attName.textContent = att.filename || att.sha256;
+      const attDl = document.createElement("a");
+      attDl.className = "btn-sm";
+      attDl.href = "/v1/attachments/" + encodeURIComponent(att.sha256);
+      attDl.target = "_blank";
+      attDl.download = att.filename || att.sha256;
+      attDl.textContent = "下载 (" + formatBytes(att.sizeBytes) + ")";
+      attItem.append(attName, attDl);
+      attachmentsList.append(attItem);
     }
 
     btnDownloadEml.href = "/v1/messages/" + encodeURIComponent(id) + "/raw";
@@ -806,17 +815,17 @@ export function renderSandboxHtml(html) {
   const imgSrc = shown ? "http: https: data: cid:" : "data: cid:";
   const isDark = document.documentElement.getAttribute("data-theme") !== "light";
   const pageBg = isDark ? "#151515" : "#ffffff";
-  const textColor = isDark ? "#efefef" : "#111827";
-  const linkColor = isDark ? "#6ea8fe" : "#1d5fd6";
+  const textColor = isDark ? "#efefef" : "#16181d";
+  const linkColor = isDark ? "#6ea8fe" : "#1a56b8";
   const trackBg = unstyled || (isDark && darkCard) ? pageBg : "#ffffff";
-  const thumbBg = isDark && (unstyled || darkCard) ? "#333333" : "#cbd5e1";
-  const thumbHover = isDark && (unstyled || darkCard) ? "#484848" : "#94a3b8";
+  const thumbBg = isDark && (unstyled || darkCard) ? "#333333" : "#d4d7dc";
+  const thumbHover = isDark && (unstyled || darkCard) ? "#484848" : "#b6bcc6";
   const bodyPad = unstyled ? "18px" : "0";
   const canvasCss = unstyled
     ? `html,body{background:${pageBg};color:${textColor};}a{color:${linkColor};}`
     : isDark && darkCard
       ? `html,body{background:${pageBg} !important;background-color:${pageBg} !important;}body>table[width="100%"][bgcolor],body>center>table[width="100%"][bgcolor],table.gwfw{background:${pageBg} !important;background-color:${pageBg} !important;}`
-      : `html,body{background:#ffffff;color:#111827;}`;
+      : `html,body{background:#ffffff;color:#16181d;}`;
   const scheme = isDark && (unstyled || darkCard) ? "dark" : "light";
   const scrollbarCss = `:root{color-scheme:${scheme};}*{scrollbar-width:thin;scrollbar-color:${thumbBg} ${trackBg};}::-webkit-scrollbar{width:9px;height:9px;}::-webkit-scrollbar-track{background:${trackBg};}::-webkit-scrollbar-thumb{background:${thumbBg};border-radius:5px;border:2px solid ${trackBg};}::-webkit-scrollbar-thumb:hover{background:${thumbHover};}::-webkit-scrollbar-corner{background:${trackBg};}::-webkit-resizer{background:transparent;}`;
   const linked = openMailLinks(body);

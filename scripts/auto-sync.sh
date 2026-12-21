@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Flytrap Auto-Sync Daemon for host173
+# Flytrap Auto-Sync Daemon
 # Automatically pulls origin/main and reloads services if changes are detected.
 set -euo pipefail
 

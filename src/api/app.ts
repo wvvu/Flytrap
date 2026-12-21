@@ -7,10 +7,10 @@ import csrf from "@fastify/csrf-protection";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import session from "@fastify/session";
-import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance, type FastifyRequest } from "fastify";
 import PostalMime from "postal-mime";
 import { z } from "zod";
-import { fallbackAiChannelsConfig, fallbackAiPool } from "../ai/pool.js";
+import { fallbackAiChannelsConfig } from "../ai/pool.js";
 import { probeAiKey } from "../ai/probe.js";
 import { listPrompts, readPrompt, savePrompt } from "../ai/prompt.js";
 import { LABELS } from "../ai/types.js";
@@ -64,14 +64,11 @@ import {
   AI_PROVIDERS,
   clearResetSeal,
   presentAiChannels,
-  presentAiPool,
-  presentAiPoolFromChannels,
   readAcceptDomains,
   readAiEnabled,
   readAiThinking,
   readBlockedSenders,
   readEffectiveAiChannels,
-  readEffectiveAiPool,
   readNameSettings,
   readOwnerProfile,
   readPasswordHash,
@@ -81,7 +78,6 @@ import {
   saveAcceptDomains,
   saveAiChannels,
   saveAiControls,
-  saveAiPool,
   saveBlockedSenders,
   saveJobMaxAttempts,
   saveNameSettings,
@@ -125,7 +121,7 @@ import {
   resolveSmsRecipient,
   smsIngestBody,
 } from "../ingest/sms.js";
-import { recentLogs } from "../log.js";
+import { recentLogs, redactSecrets } from "../log.js";
 import { normalizeAddress, OutboundError } from "../mail/address.js";
 import { rfc822HeaderBlock } from "../mail/headers.js";
 import { submitOutbox } from "../mail/submit.js";
@@ -228,19 +224,11 @@ const aiChannelBody = z.object({
   keys: z.array(aiKeyRefBody).max(20),
 }).strict();
 
-const aiSettingsBody = z.union([
-  z.object({
-    channels: z.array(aiChannelBody).max(8),
-    enabled: z.boolean().optional(),
-    thinking: z.enum(["off", "low", "medium", "high"]).optional(),
-  }).strict(),
-  z.object({
-    models: z.array(z.string().max(80)).max(8),
-    keys: z.array(aiKeyRefBody).max(20),
-    enabled: z.boolean().optional(),
-    thinking: z.enum(["off", "low", "medium", "high"]).optional(),
-  }).strict(),
-]);
+const aiSettingsBody = z.object({
+  channels: z.array(aiChannelBody).max(8),
+  enabled: z.boolean().optional(),
+  thinking: z.enum(["off", "low", "medium", "high"]).optional(),
+}).strict();
 
 const testKeyBody = z.object({
   id: z.string().min(1).max(80),
@@ -374,11 +362,17 @@ export interface RunningApi {
 
 export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
   const now = options.now ?? Date.now;
+  const appLogger = typeof options.log === "boolean" ? undefined : options.log;
+  const httpErr = new WeakMap<FastifyRequest, string>();
   const app = Fastify(
     typeof options.log === "boolean"
       ? { logger: options.log, trustProxy: true }
-      : options.log
-        ? { loggerInstance: options.log, trustProxy: true }
+      : appLogger
+        ? {
+            loggerInstance: appLogger,
+            trustProxy: true,
+            logController: new LogController({ disableRequestLogging: true }),
+          }
         : { logger: false, trustProxy: true },
   );
   const { config, db, codec } = options;
@@ -436,7 +430,7 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
         : 500;
     const status = statusCode >= 400 && statusCode < 600 ? statusCode : 500;
     if (status >= 500) {
-      request.log.error({ err: error.name }, "request failed");
+      httpErr.set(request, error.name);
       return reply.code(500).send({ error: "internal_error" });
     }
     const payload: Record<string, string> = { error: errorName(status) };
@@ -445,6 +439,21 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
     }
     return reply.code(status).send(payload);
   });
+
+  if (appLogger) {
+    app.addHook("onResponse", (request, reply, done) => {
+      const status = reply.statusCode;
+      if (status >= 400) {
+        const where = `${request.method} ${requestPath(request.url)}`;
+        const name = httpErr.get(request);
+        const ms = Number.isFinite(reply.elapsedTime) ? Math.round(reply.elapsedTime) : undefined;
+        const fields = { status, ...(ms != null ? { ms } : {}), err: name ? `${where} ${name}` : where };
+        if (status >= 500) request.log.error(fields, "http");
+        else request.log.warn(fields, "http");
+      }
+      done();
+    });
+  }
 
   app.addHook("onRequest", (request, reply, done) => {
     if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") {
@@ -1265,9 +1274,6 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
       userId,
     );
     const effectiveChannels = readEffectiveAiChannels(db, fallbackAiChannelsConfig(config));
-    const effectivePool = effectiveChannels.from === "saved"
-      ? presentAiPoolFromChannels(effectiveChannels)
-      : presentAiPool(readEffectiveAiPool(db, fallbackAiPool(config)));
     return {
       role: "admin",
       notifyLabels: runtime.notifyLabels,
@@ -1284,7 +1290,6 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
         webhook: Boolean(config.notifyWebhookUrl),
       },
       ai: aiStatus(db, config),
-      aiPool: effectivePool,
       aiChannels: presentAiChannels(effectiveChannels),
       aiEnabled: readAiEnabled(db),
       aiThinking: readAiThinking(db),
@@ -1301,21 +1306,9 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
     if (!body.success) throw new HttpError(400);
     const fallbackCfg = fallbackAiChannelsConfig(config);
     const allFallbackKeys = [...fallbackCfg.geminiKeys, ...fallbackCfg.openaiKeys];
-    let savedPool;
     let savedChannels;
-    let auditDetail: string;
     try {
-      if ("channels" in body.data) {
-        savedChannels = saveAiChannels(db, body.data.channels, allFallbackKeys, now());
-        const updated = readEffectiveAiChannels(db, fallbackCfg);
-        savedPool = presentAiPoolFromChannels(updated);
-        const totalKeys = savedChannels.channels.reduce((sum, ch) => sum + ch.keys.length, 0);
-        auditDetail = `channels=${savedChannels.channels.length} keys=${totalKeys}`;
-      } else {
-        savedPool = saveAiPool(db, body.data, fallbackAiPool(config).keys, now());
-        savedChannels = presentAiChannels(readEffectiveAiChannels(db, fallbackCfg));
-        auditDetail = `models=${savedPool.models.length} keys=${savedPool.keys.length}`;
-      }
+      savedChannels = saveAiChannels(db, body.data.channels, allFallbackKeys, now());
     } catch (err) {
       if (err instanceof SettingsError) throw new HttpError(400);
       throw err;
@@ -1329,11 +1322,10 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
       at: now(),
       actor: request.session.user ?? "unknown",
       action: "settings_ai",
-      detail: auditDetail,
+      detail: `channels=${savedChannels.channels.length} keys=${savedChannels.channels.reduce((sum, ch) => sum + ch.keys.length, 0)}`,
     });
     return reply.send({
       ok: true,
-      aiPool: savedPool,
       aiChannels: savedChannels,
       aiEnabled: readAiEnabled(db),
       aiThinking: readAiThinking(db),
@@ -1348,19 +1340,17 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
     const matchedChannel = body.data.channelId
       ? channels.find((ch) => ch.id === body.data.channelId && ch.keys.some((k) => k.id === body.data.id))
       : channels.find((ch) => ch.keys.some((k) => k.id === body.data.id));
-    const channelKey = matchedChannel?.keys.find((k) => k.id === body.data.id);
-    const pool = readEffectiveAiPool(db, fallbackAiPool(config));
-    const targetKey = channelKey ?? pool.keys.find((item) => item.id === body.data.id);
-    if (!targetKey) throw new HttpError(404, "not_found");
+    const targetKey = matchedChannel?.keys.find((k) => k.id === body.data.id);
+    if (!targetKey || !matchedChannel) throw new HttpError(404, "not_found");
 
-    const classifier = body.data.provider ?? matchedChannel?.provider ?? config.classifier;
+    const classifier = body.data.provider ?? matchedChannel.provider;
     const defaultModel = classifier === "gemini" ? config.geminiModel : config.openaiModel ?? "";
-    const chosenModel = body.data.model?.trim() || matchedChannel?.model || pool.models[0] || defaultModel;
-    const baseUrlOverride = body.data.baseUrl !== undefined ? body.data.baseUrl.trim() : matchedChannel?.baseUrl;
+    const chosenModel = body.data.model?.trim() || matchedChannel.model || defaultModel;
+    const baseUrlOverride = body.data.baseUrl !== undefined ? body.data.baseUrl.trim() : matchedChannel.baseUrl;
     if (classifier === "openai-compat" && !(baseUrlOverride || config.openaiBaseUrl)) {
       return reply.send({ ok: false, model: chosenModel, latencyMs: 0, error: "请先填写接口地址 (Base URL)" });
     }
-    if (classifier !== "fake" && !chosenModel) {
+    if (!chosenModel) {
       return reply.send({ ok: false, model: "", latencyMs: 0, error: "请先填写模型名称" });
     }
     const probe = await probeAiKey({
@@ -1435,7 +1425,7 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
 
   app.get("/v1/logs", async (request) => {
     requireAdmin(request);
-    return { lines: recentLogs().map(redactLogLine) };
+    return { lines: recentLogs().map(redactSecrets) };
   });
 
   app.get("/v1/audit", async (request) => {
@@ -1456,7 +1446,7 @@ export async function buildApi(options: ApiOptions): Promise<FastifyInstance> {
         actor: row.actor,
         action: row.action,
         target: row.target,
-        detail: row.detail ? redactLogLine(row.detail) : null,
+        detail: row.detail ? redactSecrets(row.detail) : null,
       })),
     };
   });
@@ -2253,13 +2243,6 @@ function readAppVersion(): string {
   }
 }
 
-function redactLogLine(line: string): string {
-  return line
-    .replace(/([?&]key=)[^&\s"']+/gi, "$1[redacted]")
-    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[redacted]")
-    .replace(/\bAIza[0-9A-Za-z_-]{10,}\b/g, "[redacted]");
-}
-
 function aiStatus(db: Db, config: Config): { classifier: string; model: string; keyCount: number; channelCount?: number } {
   if (config.classifier === "fake") return { classifier: "fake", model: "fake", keyCount: 0 };
   const channels = readEffectiveAiChannels(db, fallbackAiChannelsConfig(config)).channels;
@@ -2348,6 +2331,7 @@ function readListQuery(query: unknown): {
   from?: string;
   domain?: string;
   starred?: boolean;
+  unread?: boolean;
   scope?: string;
   since?: number;
   until?: number;
@@ -2372,6 +2356,8 @@ function readListQuery(query: unknown): {
   const domain = optionalString(source.domain);
   const starredRaw = optionalString(source.starred);
   const starred = starredRaw === "true" || starredRaw === "1" ? true : undefined;
+  const unreadRaw = optionalString(source.unread);
+  const unread = unreadRaw === "true" || unreadRaw === "1" ? true : undefined;
   const scope = optionalString(source.scope);
   const since = optionalString(source.since);
   const until = optionalString(source.until);
@@ -2402,6 +2388,7 @@ function readListQuery(query: unknown): {
     from,
     domain,
     starred,
+    unread,
     scope,
     since: since === undefined ? undefined : parseTime(since),
     until: until === undefined ? undefined : parseTime(until),

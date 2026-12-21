@@ -23,6 +23,7 @@ import {
   promoBtn,
   settingsThemeBtn,
   starredFilterBtn,
+  unreadFilterBtn,
   streamInboxHeader,
   streamSendHeader,
   streamSpamHeader,
@@ -56,7 +57,7 @@ function resolveInitialTheme() {
 function paintThemeControls(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "light" ? "#f5f7fa" : "#111111");
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f4f4f5" : "#111111");
   const glyph = theme === "dark" ? "sun" : "moon";
   setGlyph(themeIcon, glyph);
   setGlyph(document.querySelector("#login-theme-icon"), glyph);
@@ -164,6 +165,7 @@ export function setEmptyCopy(view) {
   if (view === "send") mailEmptyCopy.textContent = "选择一封已发信，或写新邮件。";
   else if (view === "spam") mailEmptyCopy.textContent = "这里是已拦截。选全部才会看到正常来信。";
   else if (view === "trash") mailEmptyCopy.textContent = "这里是垃圾桶。";
+  else if (view === "inbox" && state.unreadOnly) mailEmptyCopy.textContent = "当前没有未读信。";
   else if (view === "inbox" && state.starredOnly) mailEmptyCopy.textContent = "这里是星标，当前没有星标信。";
   else if (view === "inbox" && state.inboxPromoOnly) mailEmptyCopy.textContent = "这里是推广，当前没有推广信。";
   else mailEmptyCopy.textContent = "这里是收件箱，包含尚未分类的来信。其余在已拦截。";
@@ -179,6 +181,21 @@ export function setPromoMode(on) {
   if (state.currentView !== "inbox" || state.inboxPromoOnly === on) return;
   state.inboxPromoOnly = on;
   paintPromoBtn();
+  setViewTitle("inbox");
+  setEmptyCopy("inbox");
+  void reloadMessages();
+}
+
+export function paintUnreadBtn() {
+  if (!unreadFilterBtn) return;
+  unreadFilterBtn.classList.toggle("active", state.unreadOnly);
+  unreadFilterBtn.setAttribute("aria-pressed", state.unreadOnly ? "true" : "false");
+}
+
+export function setUnreadMode(on) {
+  if (state.currentView !== "inbox" || state.unreadOnly === on) return;
+  state.unreadOnly = on;
+  paintUnreadBtn();
   setViewTitle("inbox");
   setEmptyCopy("inbox");
   void reloadMessages();
@@ -208,6 +225,11 @@ export function setStarredMode(on) {
 export async function openSettings(section) {
   if (section) state.currentSettingsSection = section;
   state.settingsOpen = true;
+  accountHubBtn?.classList.remove("active");
+  const accountPopover = document.querySelector("#account-modal");
+  if (accountPopover) accountPopover.hidden = true;
+  const moreMenu = document.querySelector("#detail-more-menu");
+  if (moreMenu) moreMenu.hidden = true;
   if (viewSettings) viewSettings.hidden = false;
   navSettingsBtn?.classList.add("active");
   renderSettingsNav();
@@ -245,6 +267,10 @@ export async function switchNav(view) {
   if (state.starredOnly) {
     state.starredOnly = false;
     paintStarredBtn();
+  }
+  if (state.unreadOnly) {
+    state.unreadOnly = false;
+    paintUnreadBtn();
   }
   state.currentView = view;
   setViewTitle(view);

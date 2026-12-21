@@ -67,11 +67,12 @@ export function createGeminiClassifier(options: GeminiClassifierOptions): Gemini
     return { models: staticModels, keys: staticKeys };
   }
 
-  return {
+  const self: GeminiClassifier = {
     id: "gemini",
     model,
-    classify(input: ClassifyInput) {
-      return pool.run(snapshot(), (modelName, secret) =>
+    async classify(input: ClassifyInput) {
+      self.lastCall = undefined;
+      const result = await pool.run(snapshot(), (modelName, secret) =>
         classifyWithGemini({
           fetchImpl,
           baseUrl,
@@ -83,11 +84,14 @@ export function createGeminiClassifier(options: GeminiClassifierOptions): Gemini
           now,
         }),
       );
+      if (pool.lastMeta) self.lastCall = pool.lastMeta;
+      return result;
     },
     getKeyPoolStatus() {
       return pool.status(snapshot(), model);
     },
   };
+  return self;
 }
 
 export async function classifyWithGemini(options: {
@@ -132,7 +136,7 @@ const GEMINI_RESPONSE_SCHEMA = {
   properties: {
     label: {
       type: "STRING",
-      enum: ["legit", "spam", "phish", "malware", "gray", "unsolicited-admin"],
+      enum: ["legit", "spam", "phish", "unsolicited-admin"],
     },
     confidence: {
       type: "NUMBER",

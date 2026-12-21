@@ -31,11 +31,12 @@ export function createOpenAiClassifier(options: OpenAiCompatOptions): Classifier
     };
   }
 
-  return {
+  const self: Classifier = {
     id: "openai-compat",
     model: options.model ?? "",
-    classify(input) {
-      return pool.run(snapshot(), (modelName, secret) =>
+    async classify(input) {
+      self.lastCall = undefined;
+      const result = await pool.run(snapshot(), (modelName, secret) =>
         classifyWithOpenAi({
           fetchImpl,
           baseUrl: options.baseUrl,
@@ -46,8 +47,11 @@ export function createOpenAiClassifier(options: OpenAiCompatOptions): Classifier
           now,
         }),
       );
+      if (pool.lastMeta) self.lastCall = { ...pool.lastMeta, provider: "openai-compat" };
+      return result;
     },
   };
+  return self;
 }
 
 export async function classifyWithOpenAi(options: {

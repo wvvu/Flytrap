@@ -51,7 +51,7 @@ export async function runAuthJob(deps: AuthJobDeps, job: JobRow): Promise<void> 
     enqueueJob(deps.db, { id: ulid(), type: "parse", messageId: message.id, now });
   }
   deps.log.info(
-    { messageId: message.id, spf: auth.spf, dkim: auth.dkim, dmarc: auth.dmarc, arc: auth.arc },
+    { messageId: message.id, status: `spf=${auth.spf} dkim=${auth.dkim} dmarc=${auth.dmarc}` },
     "auth done",
   );
 }

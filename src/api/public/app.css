@@ -8,6 +8,7 @@ body {
   background: var(--bg-canvas);
   color: var(--text-main);
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -65,7 +66,7 @@ input, select, textarea {
   width: 100%;
   padding: 9px 12px;
   border-radius: 8px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-input);
   background: var(--bg-input);
   color: var(--text-main);
   outline: none;
@@ -82,7 +83,7 @@ input:hover, select:hover, textarea:hover {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: var(--primary);
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
@@ -186,14 +187,17 @@ input:focus, select:focus, textarea:focus {
 }
 
 .btn-sm:disabled {
-  opacity: 0.45;
+  opacity: 0.58;
+  color: var(--text-dim);
+  border-color: var(--border-subtle);
+  background: transparent;
   cursor: default;
 }
 
 .btn-sm.btn-accent-soft {
-  background: var(--accent-soft);
-  color: var(--primary);
-  border-color: var(--accent-line);
+  background: var(--soft-btn-bg);
+  color: var(--soft-btn-fg);
+  border-color: var(--soft-btn-border);
   font-weight: 600;
 }
 
@@ -310,8 +314,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .pill.active {
-  background: var(--accent-soft);
-  color: var(--primary);
+  background: var(--selected-bg);
+  color: var(--selected-fg);
   border-color: var(--accent-line);
   font-weight: 600;
 }
@@ -584,10 +588,14 @@ input:focus, select:focus, textarea:focus {
   justify-content: center;
   padding: 20px;
   background: var(--backdrop);
+  overscroll-behavior: contain;
 }
 
 .modal-card {
   width: min(460px, 100%);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   display: grid;
   gap: 16px;
   padding: 22px;
@@ -715,4 +723,44 @@ body,
 .summary-card,
 .stream-header {
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+@media (max-width: 1035px) {
+  input, select, textarea {
+    font-size: 16px;
+  }
+
+  .account-popover {
+    left: auto;
+    right: 12px;
+    top: calc(58px + env(safe-area-inset-top));
+    bottom: auto;
+    width: min(280px, calc(100vw - 24px));
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal {
+    padding:
+      calc(14px + env(safe-area-inset-top))
+      calc(14px + env(safe-area-inset-right))
+      calc(14px + env(safe-area-inset-bottom))
+      calc(14px + env(safe-area-inset-left));
+  }
+
+  .modal-card {
+    padding: 18px;
+    max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .shortcut-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toast {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
+    padding: 9px 14px;
+  }
 }

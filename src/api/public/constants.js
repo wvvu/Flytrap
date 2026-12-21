@@ -1,13 +1,14 @@
 // 共享常量：分类代号、视图标题、队列步骤、设置分组与存储键名。
-export const LABELS = ["legit", "spam", "phish", "malware", "gray", "unsolicited-admin"];
+export const LABELS = ["legit", "unsolicited-admin", "spam", "phish"];
 
 export const LABEL_NAMES = {
   legit: "正常",
-  phish: "钓鱼",
-  malware: "恶意",
-  spam: "垃圾",
   "unsolicited-admin": "推广",
-  gray: "待看",
+  spam: "垃圾",
+  phish: "钓鱼",
+  // 历史旧值兼容展示
+  malware: "钓鱼",
+  gray: "正常",
 };
 
 export const VIEW_TITLES = {

@@ -105,7 +105,19 @@ export function classifyPoolError(err: unknown, message: string): ErrorKind {
   return "fatal";
 }
 
+/** What the last successful model call used. The secret itself never leaves the pool. */
+export interface CallMeta {
+  provider: string;
+  model: string;
+  ms: number;
+  attempt: number;
+  fallback: boolean;
+  key: string;
+}
+
 export interface KeyPool {
+  /** Null until a call returns, and cleared at the start of the next run. */
+  lastMeta: CallMeta | null;
   run<T>(
     snapshot: AiPoolSnapshot,
     callModel: (model: string, secret: string) => Promise<T>,
@@ -125,6 +137,8 @@ export function createKeyPool(options: {
   const transientCooldownMs = options.transientCooldownMs ?? Math.min(cooldownMs, 15_000);
   const states = new Map<string, KeyState>();
   let roundRobinIdx = 0;
+  let lastMeta: CallMeta | null = null;
+  let tries = 0;
 
   function stateFor(item: PoolKey): KeyState {
     const current = states.get(item.id);
@@ -171,7 +185,12 @@ export function createKeyPool(options: {
   }
 
   return {
+    get lastMeta() {
+      return lastMeta;
+    },
     async run(snapshot, callModel) {
+      lastMeta = null;
+      tries = 0;
       const models = snapshot.models.map((item) => item.trim()).filter(Boolean);
       const keys = snapshot.keys
         .map((item) => ({ id: item.id, secret: item.secret.trim() }))
@@ -207,9 +226,19 @@ export function createKeyPool(options: {
           picked.state.totalCalls += 1;
           picked.state.lastUsedAt = now();
           madeCall = true;
+          tries += 1;
           try {
+            const started = now();
             const result = await callModel(modelName, picked.item.secret);
             picked.state.successCalls += 1;
+            lastMeta = {
+              provider: options.provider,
+              model: modelName,
+              ms: Math.max(0, now() - started),
+              attempt: tries,
+              fallback: tries > 1,
+              key: keyTail(picked.item.secret),
+            };
             return result;
           } catch (err) {
             const errMsg = scrubSecrets(err instanceof Error ? err.message : String(err), secrets);
@@ -274,22 +303,6 @@ export function createKeyPool(options: {
 }
 
 /** Keys and models from the process environment. The panel never receives the secret. */
-export function fallbackAiPool(config: Config): AiPoolSnapshot {
-  if (config.classifier === "gemini") {
-    return {
-      models: [config.geminiModel || "gemini-2.5-flash"],
-      keys: config.geminiApiKeys.map((secret, index) => ({ id: `env:${index}`, secret })),
-    };
-  }
-  if (config.classifier === "openai-compat") {
-    return {
-      models: config.openaiModel ? [config.openaiModel] : [],
-      keys: config.openaiApiKey ? [{ id: "env:0", secret: config.openaiApiKey }] : [],
-    };
-  }
-  return { models: [], keys: [] };
-}
-
 export function fallbackAiChannelsConfig(config: Config): AiChannelsFallback {
   return {
     classifier: config.classifier,

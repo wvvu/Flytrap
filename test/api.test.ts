@@ -487,25 +487,25 @@ test("settings override notify, domains, and the failure list", async () => {
 
     const secret = "sk-live-secret-value-wxyz";
     const ai = await client.put(app, "/v1/settings/ai", {
-      models: ["gemini-2.5-flash"],
-      keys: [{ secret }],
+      channels: [{ provider: "gemini", model: "gemini-2.5-flash", keys: [{ secret }] }],
     });
     assert.equal(ai.statusCode, 200);
     const aiBody = JSON.stringify(ai.json());
     assert.equal(aiBody.includes(secret), false);
     assert.equal(aiBody.includes("sk-live"), false);
-    assert.equal(ai.json().aiPool.keys[0].tail, "wxyz");
-    assert.equal(ai.json().aiPool.keys[0].tail.length, 4);
+    assert.equal(ai.json().aiPool, undefined);
+    const savedKey = ai.json().aiChannels.channels[0].keys[0];
+    assert.equal(savedKey.tail, "wxyz");
+    assert.equal(savedKey.tail.length, 4);
     const listed = await client.get(app, "/v1/settings");
     const listedBody = JSON.stringify(listed.json());
     assert.equal(listedBody.includes(secret), false);
-    assert.equal(listed.json().aiPool.keys[0].tail, "wxyz");
+    assert.equal(listed.json().aiChannels.channels[0].keys[0].tail, "wxyz");
     assert.equal(listed.json().aiEnabled, true);
     assert.equal(listed.json().aiThinking, "low");
     assert.equal(listed.json().passwordSet, false);
     const behavior = await client.put(app, "/v1/settings/ai", {
-      models: ["gemini-2.5-flash"],
-      keys: [{ id: listed.json().aiPool.keys[0].id }],
+      channels: [{ provider: "gemini", model: "gemini-2.5-flash", keys: [{ id: savedKey.id }] }],
       enabled: false,
       thinking: "high",
     });

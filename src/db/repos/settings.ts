@@ -453,27 +453,6 @@ export function presentAiChannels(source: AiChannelsSource): AiChannelsPublic {
   };
 }
 
-export function presentAiPoolFromChannels(source: AiChannelsSource): AiPoolPublic {
-  const models: string[] = [];
-  const keys: AiKeyPublic[] = [];
-  const seenKeys = new Set<string>();
-  for (const ch of source.channels) {
-    if (ch.model && !models.includes(ch.model)) models.push(ch.model);
-    for (const item of ch.keys) {
-      if (seenKeys.has(item.id)) continue;
-      seenKeys.add(item.id);
-      keys.push({ id: item.id, tail: keyTail(item.secret) });
-    }
-  }
-  const src: "saved" | "env" = source.from === "env" ? "env" : "saved";
-  return {
-    models,
-    keys,
-    modelsFrom: models.length > 0 ? src : "env",
-    keysFrom: keys.length > 0 ? src : "env",
-  };
-}
-
 export function saveAiChannels(
   db: Db,
   input: ReadonlyArray<{
@@ -522,15 +501,6 @@ export function readEffectiveAiPool(
     keys: keysFrom === "saved" ? stored.keys : fallback.keys.map((item) => ({ id: item.id, secret: item.secret })),
     modelsFrom,
     keysFrom,
-  };
-}
-
-export function presentAiPool(pool: AiPoolSource): AiPoolPublic {
-  return {
-    models: pool.models,
-    keys: pool.keys.map((item) => ({ id: item.id, tail: keyTail(item.secret) })),
-    modelsFrom: pool.modelsFrom,
-    keysFrom: pool.keysFrom,
   };
 }
 

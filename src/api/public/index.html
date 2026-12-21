@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#111111">
     <title>登录</title>
     <script src="/boot.js"></script>
@@ -162,6 +162,7 @@
             <h2 id="stream-title">收件箱</h2>
             <div class="stream-actions">
               <button type="button" id="btn-read-all" class="pill pill-subtle" title="当前列表全部标为已读" hidden>全部已读</button>
+              <button type="button" id="btn-unread-filter" class="pill" title="只看未读" aria-pressed="false">未读</button>
               <button type="button" id="btn-promo" class="pill pill-promo" title="只看推广" aria-pressed="false">推广<span id="promo-unread-badge" class="pill-corner-badge" hidden></span></button>
               <button type="button" id="btn-starred-filter" class="pill pill-star" title="只看星标" aria-pressed="false">星标</button>
               <button type="button" id="btn-refresh" class="btn-icon" title="刷新 (R)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
@@ -206,14 +207,12 @@
             </div>
           </div>
           <div class="stream-filter-bar">
-            <select id="filter-select" class="stream-filter-select" title="已拦截里再分。选全部才会看到正常。">
-              <option value="not-legit" selected>非正常</option>
-              <option value="">全部</option>
-              <option value="spam" title="spam">垃圾</option>
+            <select id="filter-select" class="stream-filter-select" title="按分类筛选已拦截邮件">
+              <option value="not-legit" selected>全部拦截</option>
               <option value="phish" title="phish">钓鱼</option>
-              <option value="malware" title="malware">恶意</option>
+              <option value="spam" title="spam">垃圾</option>
               <option value="unsolicited-admin" title="unsolicited-admin">推广</option>
-              <option value="gray" title="gray">待看</option>
+              <option value="">全部（含正常）</option>
             </select>
           </div>
         </div>
@@ -275,8 +274,6 @@
                       <option value="unsolicited-admin" title="unsolicited-admin">推广</option>
                       <option value="spam" title="spam">垃圾</option>
                       <option value="phish" title="phish">钓鱼</option>
-                      <option value="malware" title="malware">恶意</option>
-                      <option value="gray" title="gray">待看</option>
                     </select>
                     <span id="detail-model-verdict" class="model-verdict-hint"></span>
                   </div>
@@ -337,6 +334,7 @@
 
               <section class="inlined-preview-section">
                 <div class="section-subhead" id="preview-subhead">
+                  <span class="preview-label">正文</span>
                   <div class="preview-actions">
                     <p class="preview-guard" id="preview-guard" hidden>共 0 处外链资源未加载</p>
                     <button type="button" id="btn-load-images" class="btn-sec-action" hidden>显示图片</button>
@@ -356,8 +354,14 @@
                 <div id="urls-list" class="urls-grid"></div>
               </details>
 
-              <div class="ai-section" id="section-attachments">
-                <h4>附件 (<span id="attachment-count">0</span>)</h4>
+              <div class="ai-section attachments-card" id="section-attachments">
+                <div class="attachments-head">
+                  <span>附件</span>
+                  <span class="attachments-head-right">
+                    <span class="attachments-empty-note">没有附件</span>
+                    <span class="badge" id="attachment-count">0</span>
+                  </span>
+                </div>
                 <div id="attachments-list" class="attachments-grid"></div>
               </div>
             </div>
@@ -626,9 +630,9 @@
                   </div>
                 </header>
                 <div class="toolbar-row">
-                  <input id="domain-add" placeholder="添加收信域名，如 example.com" autocomplete="off" style="max-width:300px">
+                  <input id="domain-add" class="toolbar-domain-input" placeholder="添加收信域名，如 example.com" autocomplete="off">
                   <button type="button" id="btn-add-domain" class="btn-fit">添加域名</button>
-                  <select id="dkim-alg" class="field-select-fit" title="新建密钥算法" style="margin-left:auto">
+                  <select id="dkim-alg" class="field-select-fit toolbar-alg-select" title="新建密钥算法">
                     <option value="rsa">DKIM: RSA 2048</option>
                     <option value="ed25519">DKIM: Ed25519</option>
                   </select>
@@ -666,28 +670,30 @@
                 <div id="ptab-mailboxes">
                   <form id="mailbox-form" class="toolbar-row">
                     <input id="mb-localpart" class="field-narrow" placeholder="前缀" required autocomplete="off">
-                    <input id="mb-domain" placeholder="域名" required autocomplete="off" style="max-width:170px">
-                    <input id="mb-name" placeholder="显示名称，可空" maxlength="40" autocomplete="off" style="max-width:150px">
-                    <input id="mb-notes" placeholder="备注，可空" autocomplete="off" style="flex:1;min-width:120px">
+                    <input id="mb-domain" class="toolbar-mb-domain" placeholder="域名" required autocomplete="off">
+                    <input id="mb-name" class="toolbar-mb-name" placeholder="显示名称，可空" maxlength="40" autocomplete="off">
+                    <input id="mb-notes" class="toolbar-mb-notes" placeholder="备注，可空" autocomplete="off">
                     <button type="submit" class="btn-fit">保存</button>
                   </form>
-                  <table id="mailboxes-table" class="data-table">
-                    <thead>
-                      <tr>
-                        <th>地址</th>
-                        <th>名称</th>
-                        <th>备注</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody id="mailboxes-tbody"></tbody>
-                  </table>
+                  <div class="audit-table-wrap">
+                    <table id="mailboxes-table" class="data-table">
+                      <thead>
+                        <tr>
+                          <th>地址</th>
+                          <th>名称</th>
+                          <th>备注</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody id="mailboxes-tbody"></tbody>
+                    </table>
+                  </div>
                 </div>
 
                 <div id="ptab-senders" hidden>
                   <div class="toolbar-row">
-                    <input id="sender-address" placeholder="发件地址" autocomplete="off" maxlength="254" style="max-width:260px">
-                    <input id="sender-name" placeholder="显示名称" maxlength="40" autocomplete="off" style="max-width:200px">
+                    <input id="sender-address" class="toolbar-sender-addr" placeholder="发件地址" autocomplete="off" maxlength="254">
+                    <input id="sender-name" class="toolbar-sender-name" placeholder="显示名称" maxlength="40" autocomplete="off">
                     <button type="button" id="btn-add-sender" class="btn-fit">添加</button>
                   </div>
                   <div id="sender-names" class="setting-list"></div>
@@ -696,7 +702,7 @@
 
                 <div id="ptab-blocklist" hidden>
                   <div class="toolbar-row">
-                    <input id="block-add" placeholder="输入发件地址加入黑名单" autocomplete="off" maxlength="254" style="max-width:300px">
+                    <input id="block-add" class="toolbar-block-input" placeholder="输入发件地址加入黑名单" autocomplete="off" maxlength="254">
                     <button type="button" id="btn-add-block" class="btn-fit">添加</button>
                   </div>
                   <div id="block-list" class="setting-list"></div>
@@ -824,7 +830,7 @@
                   </div>
                 </header>
 
-                <div class="setting-list" style="margin-bottom:18px">
+                <div class="setting-list dlq-attempts-card">
                   <div class="setting-row">
                     <div class="setting-copy">
                       <div class="setting-name">自动重试上限</div>
@@ -871,7 +877,8 @@
                 </div>
 
                 <div class="section-title">最近进程日志</div>
-                <pre id="log-view" class="log-view"></pre>
+                <p class="muted log-hint">data/logs/flytrap.log · 点一行展开原始记录</p>
+                <div id="log-view" class="log-view"></div>
               </section>
 
             </div>

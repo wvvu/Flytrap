@@ -1,3 +1,4 @@
+import type { CallMeta } from "./pool.js";
 import type { ClassifyFacts } from "./prompt.js";
 import { finalizeAiResult, type AiResult } from "./types.js";
 
@@ -11,6 +12,8 @@ export interface ClassifyInput {
 export interface Classifier {
   id: string;
   model: string;
+  /** Set by the classifier that just returned. Absent on the fake classifier. */
+  lastCall?: CallMeta;
   classify(input: ClassifyInput): Promise<AiResult>;
 }
 
@@ -26,7 +29,7 @@ export function fakeClassifier(now: () => number = Date.now): Classifier {
         model: "fake",
         provider: "fake",
         at: new Date(now()).toISOString(),
-        label: "gray",
+        label: "legit",
         confidence: 0.2,
         summary: "假分类器，未调用模型",
         tags: ["fake"],

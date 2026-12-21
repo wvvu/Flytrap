@@ -58,6 +58,7 @@ export const readAllBtn = document.querySelector("#btn-read-all");
 export const spamReadAllBtn = document.querySelector("#btn-spam-read-all");
 export const promoBtn = document.querySelector("#btn-promo");
 export const promoUnreadBadge = document.querySelector("#promo-unread-badge");
+export const unreadFilterBtn = document.querySelector("#btn-unread-filter");
 export const starredFilterBtn = document.querySelector("#btn-starred-filter");
 export const btnStarDetail = document.querySelector("#btn-star-detail");
 export const spamRefreshBtn = document.querySelector("#btn-spam-refresh");

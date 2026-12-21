@@ -4,7 +4,6 @@ import {
   countInWindow,
   evaluateConnect,
   evaluateDataRate,
-  evaluateMailFrom,
   evaluateRcpt,
   evaluateSize,
   normalizeIp,
@@ -31,12 +30,6 @@ test("other domains are a relay deny, and a broken address is 550", () => {
   const broken = evaluateRcpt("not-an-address", domains);
   assert.equal(broken.accept, false);
   if (!broken.accept) assert.equal(broken.responseCode, 550);
-});
-
-test("empty MAIL FROM is accepted", () => {
-  assert.equal(evaluateMailFrom("").accept, true);
-  assert.equal(evaluateMailFrom("<>").accept, true);
-  assert.equal(evaluateMailFrom(null).accept, true);
 });
 
 test("connection and DATA ceilings return 421", () => {

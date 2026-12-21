@@ -96,12 +96,14 @@ export async function runClassifyJob(deps: ClassifyJobDeps, job: JobRow): Promis
       sizeBytes: row.size_bytes,
     })),
   };
+  const started = deps.now();
   const produced = await deps.classifier.classify({
     promptId: PROMPT_ID,
     systemPrompt: readPrompt(deps.promptsDir, PROMPT_ID, deps.db),
     userMessage: buildUserMessage(facts),
     facts,
   });
+  const call = deps.classifier.lastCall;
   const checked = finalizeAiResult(produced, previousOf(message.ai_result));
   const guarded = applyDeterministicGuardrails(facts, checked);
   const now = deps.now();
@@ -119,7 +121,19 @@ export async function runClassifyJob(deps: ClassifyJobDeps, job: JobRow): Promis
   if (!hasOpenJob(deps.db, message.id, "notify")) {
     enqueueJob(deps.db, { id: ulid(), type: "notify", messageId: message.id, now });
   }
-  deps.log.info({ messageId: message.id, label: guarded.label, confidence: guarded.confidence }, "classified");
+  deps.log.info(
+    {
+      messageId: message.id,
+      provider: call?.provider || guarded.provider,
+      model: call?.model || guarded.model,
+      ms: call?.ms ?? Math.max(0, deps.now() - started),
+      ...(call?.fallback ? { fallback: true } : {}),
+      ...(call?.key ? { key: call.key } : {}),
+      ...(call?.attempt ? { attempt: call.attempt } : {}),
+      status: guarded.label,
+    },
+    "classified",
+  );
 }
 
 const INJECTION_HINTS = [
@@ -162,8 +176,17 @@ export function applyDeterministicGuardrails(facts: ClassifyFacts, ai: AiResult)
     }
   }
 
+  if (result.label === "malware") {
+    result.label = "phish";
+  } else if (result.label === "gray") {
+    result.label = "legit";
+  }
+  if (facts.channel === "sms" && !injected && result.label !== "legit") {
+    result.label = "legit";
+  }
+
   if (result.otp !== undefined) {
-    if (result.label === "phish" || result.label === "malware" || result.label === "spam") {
+    if (result.label === "phish" || result.label === "spam") {
       result.otp = null;
     } else {
       result.otp = verifyExtractedOtp(result.otp, facts.subject, facts.text);

@@ -85,10 +85,10 @@ curl -X POST https://mail.example.com/v1/ingest/sms \
   -H "Authorization: Bearer <SMS_INGEST_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{
-    "device": "redmi",
+    "device": "phone",
     "smsId": 1024,
     "from": "10690000",
-    "slot": "5757",
+    "slot": "0000",
     "text": "验证码 123456，5 分钟内有效。",
     "receivedAt": 1765950000000
   }'

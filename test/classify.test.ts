@@ -63,23 +63,56 @@ test("model output with a missing field, an extra field, or a bad label is rejec
   assert.equal(aiResultSchema.parse(overridden).manualOverride, true);
   const prompt = readPrompt(defaultPromptsDir());
   assert.equal(prompt.includes("unsolicited-admin"), true);
-  assert.match(prompt, /A missing note is not a category/);
+  assert.match(prompt, /promotional or marketing email/);
+  assert.equal(prompt.includes("malware"), false);
+  assert.equal(/\bgray\b/.test(prompt), false);
   assert.equal(/honeypot/i.test(prompt), false);
-  assert.match(prompt, /Do not refuse legit/);
-  assert.match(prompt, /Always choose label "legit" for all SMS-channel messages/);
-  assert.match(prompt, /along with trailing promotional content, still choose legit/);
+  assert.match(prompt, /If CHANNEL is sms, always use legit/);
+  assert.match(prompt, /mixes a real transaction\/OTP with trailing ads as legit/);
+  assert.match(prompt, /Avoid filler openings/);
+});
+
+test("deterministic guardrails normalize legacy labels and enforce sms legit", () => {
+  const baseResult = {
+    schema: 1 as const,
+    prompt_id: "classify-v1",
+    model: "test-model",
+    provider: "gemini",
+    at: "2026-12-22T00:00:00.000Z",
+    confidence: 0.95,
+    summary: "测试摘要",
+    tags: [],
+    signals: [],
+  };
+  const smsPromo = applyDeterministicGuardrails(
+    { ...emptyFacts(), channel: "sms", text: "【银行】月末领福利活动" },
+    { ...baseResult, label: "unsolicited-admin" },
+  );
+  assert.equal(smsPromo.label, "legit");
+
+  const malwareMapped = applyDeterministicGuardrails(
+    { ...emptyFacts(), text: "Download statement now" },
+    { ...baseResult, label: "malware" },
+  );
+  assert.equal(malwareMapped.label, "phish");
+
+  const grayMapped = applyDeterministicGuardrails(
+    { ...emptyFacts(), text: "Campus credentials" },
+    { ...baseResult, label: "gray" },
+  );
+  assert.equal(grayMapped.label, "legit");
 });
 
 test("buildUserMessage marks SMS channel as always legit", () => {
   const smsText = buildUserMessage({
     ...emptyFacts(),
     channel: "sms",
-    smsDevice: "redmi",
-    smsSlot: "5147",
+    smsDevice: "phone",
+    smsSlot: "0000",
     text: "【品牌】限时促销退订回T",
   });
   assert.match(smsText, /CHANNEL: sms .*always classify as legit/);
-  assert.match(smsText, /SMS_META: device=redmi slot=5147/);
+  assert.match(smsText, /SMS_META: device=phone slot=0000/);
 });
 
 test("the classify prompt carries auth, history, and attachments", () => {

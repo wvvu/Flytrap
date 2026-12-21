@@ -36,7 +36,7 @@ export async function checkDiskAlert(input: DiskAlertInput): Promise<{ bytes: nu
   const over = input.limitBytes > 0 && bytes > input.limitBytes;
   if (over) {
     input.log.warn(
-      { bytes, limitBytes: input.limitBytes, dataDir: input.dataDir },
+      { bytes, limitBytes: input.limitBytes, status: `${bytes}/${input.limitBytes}` },
       "mail data dir over the disk alert limit",
     );
   }

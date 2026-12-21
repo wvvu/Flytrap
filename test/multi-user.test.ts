@@ -267,14 +267,14 @@ test("shared multi-recipient mail isolates read/label/delete state, redacts BCC,
     const attSha = aliceDetail.attachments[0]?.sha256 as string;
     assert.ok(attSha);
 
-    // Alice overrides label to legit & reads it; Bob still sees gray & unread
+    // Alice overrides label to phish & reads it; Bob still sees legit & unread
     await alice.post(app, `/v1/messages/${shared.id}/read`, {});
-    await alice.patch(app, `/v1/messages/${shared.id}/label`, { label: "legit" });
+    await alice.patch(app, `/v1/messages/${shared.id}/label`, { label: "phish" });
 
-    const bobList = (await bob.get(app, "/v1/messages?label=gray")).json().items as Array<{ id: string; read: boolean; label: string }>;
+    const bobList = (await bob.get(app, "/v1/messages?label=legit")).json().items as Array<{ id: string; read: boolean; label: string }>;
     assert.equal(bobList.length, 1);
     assert.equal(bobList[0]?.read, false);
-    assert.equal(bobList[0]?.label, "gray");
+    assert.equal(bobList[0]?.label, "legit");
 
     const msgRow = db.prepare("SELECT raw_path FROM messages WHERE id = ?").get(shared.id) as { raw_path: string };
     const rawAbs = resolveInside(dir, msgRow.raw_path);
@@ -343,11 +343,10 @@ test("member RBAC, outbound sender authorization, daily send quota, session revo
 
     // Test AI Key Probe & secret scrubbing
     const savedAi = await admin.put(app, "/v1/settings/ai", {
-      models: ["gemini-2.5-flash"],
-      keys: [{ secret: leakedSecret }],
+      channels: [{ provider: "gemini", model: "gemini-2.5-flash", keys: [{ secret: leakedSecret }] }],
     });
     assert.equal(savedAi.statusCode, 200);
-    const keyId = savedAi.json().aiPool.keys[0].id as string;
+    const keyId = savedAi.json().aiChannels.channels[0].keys[0].id as string;
 
     const okProbe = await admin.post(app, "/v1/settings/ai/test-key", { id: keyId });
     assert.equal(okProbe.statusCode, 200);
@@ -994,7 +993,7 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
     const blocked = await alice.put(app, "/v1/settings/blocklist", { addresses: ["sender@outside.test"] });
     assert.equal(blocked.statusCode, 200);
     const notify = await bob.put(app, "/v1/settings/notify/personal", {
-      labels: ["gray"],
+      labels: ["legit"],
       minConfidence: 0.1,
       webhookUrl: "https://bob.hooks/in",
     });
@@ -1036,7 +1035,7 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
           globalHits.push(input.label);
         },
       }],
-      notifyLabels: ["gray"],
+      notifyLabels: ["legit"],
       notifyMinConfidence: 0,
       promptsDir: defaultPromptsDir(),
       panelBaseUrl: "http://127.0.0.1:8080",
@@ -1047,7 +1046,7 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
     }
 
     const classified = db.prepare("SELECT ai_result FROM messages WHERE id = ?").get(shared.id) as { ai_result: string };
-    assert.equal((JSON.parse(classified.ai_result) as { label: string }).label, "gray");
+    assert.equal((JSON.parse(classified.ai_result) as { label: string }).label, "legit");
 
     const aliceInbox = (await alice.get(app, "/v1/messages")).json().items as Array<{ id: string }>;
     const aliceTrash = (await alice.get(app, "/v1/messages?trashed=1")).json().items as Array<{ id: string }>;
@@ -1056,7 +1055,7 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
     assert.equal(aliceTrash.some((item) => item.id === shared.id), true);
     assert.equal(bobInbox.some((item) => item.id === shared.id), true);
 
-    assert.deepEqual(globalHits, ["gray"]);
+    assert.deepEqual(globalHits, ["legit"]);
     assert.equal(webhookHits.includes("https://bob.hooks/in"), true);
     assert.equal(webhookHits.some((url) => url.includes("alice.hooks")), false);
     const aliceState = db

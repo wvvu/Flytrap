@@ -171,7 +171,9 @@ export function showSettingsSection(id) {
     page.hidden = page.dataset.page !== nextId;
   }
   for (const button of document.querySelectorAll("#settings-nav .settings-nav-btn")) {
-    button.classList.toggle("selected", button.dataset.section === nextId);
+    const active = button.dataset.section === nextId;
+    button.classList.toggle("selected", active);
+    if (active) button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 
   navUsersBtn?.classList.toggle("active", false);
@@ -217,9 +219,16 @@ export function renderOverview(stats) {
   const total = stats && stats.total ? stats.total : {};
   host.append(statCard("今天", String(countMapSum(today)), ""));
   host.append(statCard("累计", String(countMapSum(total)), ""));
-  const keys = ["legit", "spam", "phish", "malware", "unsolicited-admin", "gray", "unlabeled"];
+  const folded = {
+    legit: (Number(today.legit) || 0) + (Number(today.gray) || 0),
+    spam: Number(today.spam) || 0,
+    phish: (Number(today.phish) || 0) + (Number(today.malware) || 0),
+    "unsolicited-admin": Number(today["unsolicited-admin"]) || 0,
+    unlabeled: Number(today.unlabeled) || 0,
+  };
+  const keys = ["legit", "unsolicited-admin", "spam", "phish", "unlabeled"];
   for (const key of keys) {
-    const n = Number(today[key]) || 0;
+    const n = folded[key] || 0;
     if (n < 1) continue;
     const name = key === "unlabeled" ? "未分类" : labelName(key);
     const tone = key === "unlabeled" ? "" : key === "unsolicited-admin" ? "promo" : key;
@@ -274,8 +283,83 @@ export async function loadLogs() {
   try {
     const res = await request("/v1/logs");
     const lines = Array.isArray(res.lines) ? res.lines : [];
-    view.textContent = lines.length ? lines.join("\n") : "还没有记录";
+    view.replaceChildren();
+    if (!lines.length) {
+      view.textContent = "还没有记录";
+      return;
+    }
+    for (const raw of lines) {
+      if (typeof raw !== "string" || !raw) continue;
+      view.append(renderLogRow(raw));
+    }
+    if (!view.childNodes.length) view.textContent = "还没有记录";
   } catch (err) {
     view.textContent = explain(err);
   }
+}
+
+function renderLogRow(raw) {
+  const rec = parseLog(raw);
+  const row = document.createElement("div");
+  row.className = "log-row";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `log-line log-${rec.level || "info"}`;
+  const time = document.createElement("span");
+  time.className = "log-time";
+  time.textContent = localStamp(rec.time);
+  const text = document.createElement("span");
+  text.className = "log-text";
+  text.textContent = speakLog(rec, raw);
+  button.append(time, text);
+  const rawEl = document.createElement("pre");
+  rawEl.className = "log-raw";
+  rawEl.hidden = true;
+  rawEl.textContent = raw;
+  button.addEventListener("click", () => {
+    rawEl.hidden = !rawEl.hidden;
+    button.setAttribute("aria-expanded", rawEl.hidden ? "false" : "true");
+  });
+  button.setAttribute("aria-expanded", "false");
+  row.append(button, rawEl);
+  return row;
+}
+
+function parseLog(raw) {
+  try {
+    const value = JSON.parse(raw);
+    if (value && typeof value === "object") return value;
+  } catch {
+    // Fall through to the raw line.
+  }
+  return { msg: raw, level: "info", time: "" };
+}
+
+function localStamp(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`;
+}
+
+/** Keep in step with speak() in src/log.ts. */
+function speakLog(rec, raw) {
+  if (!rec || typeof rec.msg !== "string") return raw;
+  if (rec.msg === "http") {
+    const ms = rec.ms != null ? ` in ${rec.ms}ms` : "";
+    return `HTTP ${rec.err || "request"} returned ${rec.status ?? "?"}${ms}.`;
+  }
+  const head = rec.msg ? rec.msg.charAt(0).toUpperCase() + rec.msg.slice(1) : "Log";
+  const parts = [];
+  if (rec.msgId) parts.push(`message ${rec.msgId}`);
+  if (rec.jobId) parts.push(`job ${rec.jobId}`);
+  if (rec.status != null && rec.status !== "") parts.push(String(rec.status));
+  if (rec.provider || rec.model) parts.push([rec.provider, rec.model].filter(Boolean).join("/"));
+  if (rec.ms != null) parts.push(`${rec.ms}ms`);
+  if (rec.fallback) parts.push("fallback");
+  if (rec.key) parts.push(`key ${rec.key}`);
+  if (rec.attempt != null) parts.push(`attempt ${rec.attempt}`);
+  if (rec.err) parts.push(rec.err);
+  if (!parts.length) return `${head}.`;
+  return `${head}: ${parts.join(", ")}.`;
 }

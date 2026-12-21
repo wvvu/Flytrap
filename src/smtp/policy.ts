@@ -15,11 +15,6 @@ export interface AddressParts {
   domain: string;
 }
 
-/** Relay control. Empty MAIL FROM is a bounce and is always accepted. */
-export function evaluateMailFrom(_address: string | null | undefined): Accept {
-  return { accept: true };
-}
-
 export function evaluateRcpt(address: string, acceptDomains: ReadonlySet<string>): Decision & Partial<AddressParts> {
   const parts = splitAddress(address);
   if (!parts) {

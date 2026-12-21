@@ -7,6 +7,7 @@ export const state = {
   settingsOpen: false,
   inboxPromoOnly: false,
   starredOnly: false,
+  unreadOnly: false,
   currentDlqScope: "open",
   selectedMailId: null,
   promptBaseline: "",

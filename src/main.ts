@@ -1,3 +1,4 @@
+import path from "node:path";
 import { loadCodec } from "./compress.js";
 import { loadConfig, ConfigError, PLACEHOLDER_SESSION_SECRET, type Config } from "./config.js";
 import { dbFile, openDatabase } from "./db/index.js";
@@ -36,7 +37,18 @@ const config: Config = (() => {
   }
 })();
 
-const log = createLogger(config.logLevel, true);
+try {
+  ensureDataDirs(config.mailDataDir);
+} catch (err) {
+  bootLog.fatal({ err: err instanceof Error ? err.message : "data dir" }, "refusing to start");
+  process.exit(1);
+}
+
+const log = createLogger({
+  level: config.logLevel,
+  capture: true,
+  dir: path.join(config.mailDataDir, "logs"),
+});
 
 if (config.nodeEnv !== "test" && config.roles.includes("api")) {
   if (config.sessionSecret === PLACEHOLDER_SESSION_SECRET) {
@@ -45,18 +57,6 @@ if (config.nodeEnv !== "test" && config.roles.includes("api")) {
   if (config.apiPassword === "admin") {
     log.warn("API_PASSWORD is admin. Rotate it before exposing the panel.");
   }
-}
-
-if (process.argv.includes("--import-history")) {
-  log.error("--import-history is not implemented yet");
-  process.exit(1);
-}
-
-try {
-  ensureDataDirs(config.mailDataDir);
-} catch (err) {
-  bootLog.fatal({ err: err instanceof Error ? err.message : "data dir" }, "refusing to start");
-  process.exit(1);
 }
 const db = openDatabase(dbFile(config.mailDataDir));
 const applied = migrate(db, migrationsDir());
@@ -202,7 +202,7 @@ async function boot(stops: Array<() => Promise<void>>): Promise<void> {
   if (config.roles.includes("api")) {
     const api = await startApi({ config, db, codec: codec!, log });
     stops.push(() => api.close());
-    log.info({ host: config.apiHost, port: api.port }, "api listening");
+    log.info({ status: `${config.apiHost}:${api.port}` }, "api listening");
   }
   const pending = config.roles.filter((role) => role !== "smtp" && role !== "worker" && role !== "api");
   if (pending.length > 0) log.info({ pending }, "roles not started yet");

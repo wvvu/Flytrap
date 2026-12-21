@@ -54,6 +54,7 @@ Thumbs.db
 docs/
 architecture/
 sketch.html
+progress.md
 
 # Docker overrides
 docker-compose.override.yml

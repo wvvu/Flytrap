@@ -489,6 +489,7 @@ export interface MessageListQuery {
   from?: string;
   domain?: string;
   starred?: boolean;
+  unread?: boolean;
   since?: number;
   until?: number;
   limit: number;
@@ -549,6 +550,7 @@ export function listMessages(db: Db, query: MessageListQuery): MessageListRow[] 
   }
 
   const trashedExpr = useUserOverlay ? "ums.trashed_at" : "m.trashed_at";
+  const readExpr = useUserOverlay ? "ums.read_at" : "m.read_at";
   const labelExpr = useUserOverlay
     ? "COALESCE(ums.manual_label, json_extract(m.ai_result, '$.label'))"
     : "json_extract(m.ai_result, '$.label')";
@@ -560,14 +562,19 @@ export function listMessages(db: Db, query: MessageListQuery): MessageListRow[] 
   } else {
     where.push(`${trashedExpr} IS NULL`);
   }
+  if (query.unread === true) {
+    where.push(`${readExpr} IS NULL`);
+  }
   if (query.status) {
     where.push("m.status = :status");
     params.status = query.status;
   }
   if (query.label === "legit") {
-    where.push(`(${labelExpr} = 'legit' OR ${labelExpr} IS NULL)`);
+    where.push(`(${labelExpr} IN ('legit', 'gray') OR ${labelExpr} IS NULL)`);
   } else if (query.label === "not-legit") {
-    where.push(`(${labelExpr} IS NOT NULL AND ${labelExpr} != 'legit')`);
+    where.push(`(${labelExpr} IS NOT NULL AND ${labelExpr} NOT IN ('legit', 'gray'))`);
+  } else if (query.label === "phish") {
+    where.push(`${labelExpr} IN ('phish', 'malware')`);
   } else if (query.label) {
     where.push(`${labelExpr} = :label`);
     params.label = query.label;
@@ -947,10 +954,10 @@ export function countUnread(db: Db): { inbox: number; spam: number } {
     .prepare(
       `SELECT
          SUM(CASE
-           WHEN json_extract(ai_result, '$.label') IS NULL OR json_extract(ai_result, '$.label') = 'legit'
+           WHEN json_extract(ai_result, '$.label') IS NULL OR json_extract(ai_result, '$.label') IN ('legit', 'gray')
            THEN 1 ELSE 0 END) AS inbox,
          SUM(CASE
-           WHEN json_extract(ai_result, '$.label') IS NOT NULL AND json_extract(ai_result, '$.label') != 'legit'
+           WHEN json_extract(ai_result, '$.label') IS NOT NULL AND json_extract(ai_result, '$.label') NOT IN ('legit', 'gray')
            THEN 1 ELSE 0 END) AS spam
        FROM messages
        WHERE trashed_at IS NULL AND read_at IS NULL`,
@@ -1010,8 +1017,8 @@ export function countUnreadForViewer(
   const row = db
     .prepare(
       `SELECT
-         COALESCE(SUM(CASE WHEN ${labelExpr} IS NULL OR ${labelExpr} = 'legit' THEN 1 ELSE 0 END), 0) AS inbox,
-         COALESCE(SUM(CASE WHEN ${labelExpr} IS NOT NULL AND ${labelExpr} != 'legit' THEN 1 ELSE 0 END), 0) AS spam,
+         COALESCE(SUM(CASE WHEN ${labelExpr} IS NULL OR ${labelExpr} IN ('legit', 'gray') THEN 1 ELSE 0 END), 0) AS inbox,
+         COALESCE(SUM(CASE WHEN ${labelExpr} IS NOT NULL AND ${labelExpr} NOT IN ('legit', 'gray') THEN 1 ELSE 0 END), 0) AS spam,
          COALESCE(SUM(CASE WHEN ${labelExpr} = 'unsolicited-admin' THEN 1 ELSE 0 END), 0) AS promo
        FROM messages m
        LEFT JOIN user_message_state ums ON ums.user_id = :stateUid AND ums.message_id = m.id

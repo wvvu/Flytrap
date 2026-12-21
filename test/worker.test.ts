@@ -390,7 +390,7 @@ test("a dead notify job keeps the classified message status intact instead of ma
     db.prepare("UPDATE jobs SET max_attempts = 1 WHERE type = 'notify' AND message_id = ?").run(id);
     const deadNotifyOpts: WorkerOptions = {
       ...base,
-      notifyLabels: ["gray"],
+      notifyLabels: ["legit"],
       notifyMinConfidence: 0,
       notifiers: [
         {

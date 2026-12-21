@@ -6,7 +6,8 @@ import type { Db } from "../db/index.js";
 import { readAcceptDomains } from "../db/repos/settings.js";
 import { acceptMessage, type AcceptInput } from "../ingest/accept.js";
 import { IpLimiter } from "./limits.js";
-import { evaluateMailFrom, evaluateRcpt, normalizeIp } from "./policy.js";
+import { evaluateRcpt, normalizeIp } from "./policy.js";
+import { quietLibraryLog } from "../log.js";
 import { buildSmtpMeta } from "./session-meta.js";
 
 export interface SmtpLog {
@@ -52,7 +53,7 @@ export async function startSmtp(options: StartSmtpOptions): Promise<RunningSmtp>
     authOptional: true,
     hideSTARTTLS: !tls,
     disableReverseLookup: false,
-    logger: log as SMTPServerOptions["logger"],
+    logger: quietLibraryLog(log) as SMTPServerOptions["logger"],
     key: tls?.key,
     cert: tls?.cert,
     onConnect(session, callback) {
@@ -70,10 +71,6 @@ export async function startSmtp(options: StartSmtpOptions): Promise<RunningSmtp>
         return;
       }
       openSessions.add(session.id);
-      callback();
-    },
-    onMailFrom(address, _session, callback) {
-      evaluateMailFrom(address.address);
       callback();
     },
     onRcptTo(address, _session, callback) {
@@ -108,7 +105,7 @@ export async function startSmtp(options: StartSmtpOptions): Promise<RunningSmtp>
   });
 
   const port = await listen(server, options.port ?? config.smtpPort, config.smtpHost);
-  log.info({ host: config.smtpHost, port, banner: config.smtpBanner }, "smtp listening");
+  log.info({ status: `${config.smtpHost}:${port}` }, "smtp listening");
 
   return {
     port,
@@ -212,21 +209,14 @@ function handleData(input: {
       void input.accept({ bytes, meta, receivedAtMs })
         .then((result) => {
           log.info(
-            {
-              id: result.id,
-              sha256: result.sha256,
-              remoteIp: meta.remoteIp,
-              sizeBytes: result.sizeBytes,
-              duplicate: result.duplicate,
-              rcpt: meta.rcptTo.length,
-            },
+            { id: result.id, status: result.duplicate ? `duplicate ${meta.remoteIp}` : meta.remoteIp },
             "accepted",
           );
           done();
         })
         .catch((err: unknown) => {
           log.error(
-            { err: err instanceof Error ? err.message : "ingest failed", remoteIp: meta.remoteIp },
+            { err: err instanceof Error ? err.message : "ingest failed", status: meta.remoteIp },
             "ingest failed",
           );
           done(smtpError(451, "4.3.0 temporary failure"));

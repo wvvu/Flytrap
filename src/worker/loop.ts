@@ -74,7 +74,7 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   const pollMs = options.pollMs ?? 1000;
   const shutdownWaitMs = options.shutdownWaitMs ?? SMTP_SOCKET_TIMEOUT_MS + 15_000;
   const recovered = recoverRunning(options.db, now());
-  if (recovered > 0) options.log.warn({ recovered }, "requeued jobs left running");
+  if (recovered > 0) options.log.warn({ status: recovered }, "requeued jobs left running");
 
   const inbound = startLane(options, {
     workerId: `${workerId}:in`,
@@ -199,14 +199,17 @@ async function runClaimed(options: WorkerOptions, job: JobRow, now: () => number
       const waitMs = Math.max(err.retryAfterMs + 1_000, 2_000);
       if (!err.madeCall && deferCooldownJob(options.db, job.id, now() + waitMs, message, MAX_COOLDOWN_DEFERS, now())) {
         options.log.warn(
-          { jobId: job.id, messageId: job.message_id, retryInMs: waitMs },
+          { jobId: job.id, messageId: job.message_id, ms: waitMs },
           "classify deferred, key pool cooling down",
         );
         return;
       }
       minDelayMs = waitMs;
     }
-    options.log.error({ jobId: job.id, type: job.type, messageId: job.message_id, err: message }, "job failed");
+    options.log.error(
+      { jobId: job.id, messageId: job.message_id, attempt: job.attempts + 1, status: job.type, err: message },
+      "job failed",
+    );
     const outcome = failJob(options.db, job.id, message, now(), minDelayMs ? { minDelayMs } : undefined);
     if (job.type === "send") {
       const outboxId = outboxIdOf(job.payload);

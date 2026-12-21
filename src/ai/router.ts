@@ -58,10 +58,11 @@ export function createMultiChannelClassifier(options: MultiChannelClassifierOpti
     return pool;
   }
 
-  return {
+  const classifier: Classifier = {
     id: "multi-channel",
     model: options.defaultModel ?? "",
     async classify(input: ClassifyInput) {
+      classifier.lastCall = undefined;
       const runnable = options.resolve().filter(isRunnableChannel);
       if (runnable.length === 0) throw new Error(MISSING_API_KEY_MESSAGE);
 
@@ -75,7 +76,7 @@ export function createMultiChannelClassifier(options: MultiChannelClassifierOpti
         const model = channel.model.trim();
         const baseUrl = channel.baseUrl.trim();
         try {
-          return await pool.run({ models: [model], keys: channel.keys }, (modelName, secret) => {
+          const result = await pool.run({ models: [model], keys: channel.keys }, (modelName, secret) => {
             if (channel.provider === "gemini") {
               const thinking = options.thinking ? geminiThinkingConfig(modelName, options.thinking()) : undefined;
               return classifyWithGemini({
@@ -99,6 +100,15 @@ export function createMultiChannelClassifier(options: MultiChannelClassifierOpti
               now,
             });
           });
+          const meta = pool.lastMeta;
+          if (meta) {
+            classifier.lastCall = {
+              ...meta,
+              provider: channel.provider,
+              fallback: meta.fallback || channel !== runnable[0],
+            };
+          }
+          return result;
         } catch (err) {
           const error = err instanceof Error ? err : new Error(String(err));
           lastErr = error;
@@ -122,4 +132,5 @@ export function createMultiChannelClassifier(options: MultiChannelClassifierOpti
       throw nonCooldownErr ?? lastErr ?? new Error("ai all channels failed");
     },
   };
+  return classifier;
 }
