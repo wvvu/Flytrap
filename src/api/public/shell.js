@@ -8,7 +8,6 @@ import {
   btnEmptyCompose,
   domainFilterSelect,
   filtersForm,
-  listEl,
   mailDetailEl,
   mailEmptyCopy,
   mailEmptyEl,
@@ -23,7 +22,6 @@ import {
   promoBtn,
   settingsThemeBtn,
   starredFilterBtn,
-  unreadFilterBtn,
   streamInboxHeader,
   streamSendHeader,
   streamSpamHeader,
@@ -163,9 +161,8 @@ export function setEmptyCopy(view) {
   if (btnEmptyCompose) btnEmptyCompose.hidden = view !== "send";
   if (!mailEmptyCopy) return;
   if (view === "send") mailEmptyCopy.textContent = "选择一封已发信，或写新邮件。";
-  else if (view === "spam") mailEmptyCopy.textContent = "这里是已拦截。选全部才会看到正常来信。";
+  else if (view === "spam") mailEmptyCopy.textContent = "这里是已拦截。选「所有来信」才会看到正常来信。";
   else if (view === "trash") mailEmptyCopy.textContent = "这里是垃圾桶。";
-  else if (view === "inbox" && state.unreadOnly) mailEmptyCopy.textContent = "当前没有未读信。";
   else if (view === "inbox" && state.starredOnly) mailEmptyCopy.textContent = "这里是星标，当前没有星标信。";
   else if (view === "inbox" && state.inboxPromoOnly) mailEmptyCopy.textContent = "这里是推广，当前没有推广信。";
   else mailEmptyCopy.textContent = "这里是收件箱，包含尚未分类的来信。其余在已拦截。";
@@ -186,21 +183,6 @@ export function setPromoMode(on) {
   void reloadMessages();
 }
 
-export function paintUnreadBtn() {
-  if (!unreadFilterBtn) return;
-  unreadFilterBtn.classList.toggle("active", state.unreadOnly);
-  unreadFilterBtn.setAttribute("aria-pressed", state.unreadOnly ? "true" : "false");
-}
-
-export function setUnreadMode(on) {
-  if (state.currentView !== "inbox" || state.unreadOnly === on) return;
-  state.unreadOnly = on;
-  paintUnreadBtn();
-  setViewTitle("inbox");
-  setEmptyCopy("inbox");
-  void reloadMessages();
-}
-
 export function paintStarredBtn() {
   if (!starredFilterBtn) return;
   starredFilterBtn.classList.toggle("active", state.starredOnly);
@@ -211,12 +193,8 @@ export function setStarredMode(on) {
   if (state.currentView !== "inbox" || state.starredOnly === on) return;
   state.starredOnly = on;
   paintStarredBtn();
-  state.selectedMailId = null;
+  state.openFirstAfterLoad = true;
   state.readingSentId = null;
-  state.openDetail = null;
-  if (mailDetailEl) mailDetailEl.hidden = true;
-  if (mailLoadingEl) mailLoadingEl.hidden = true;
-  if (mailEmptyEl) mailEmptyEl.hidden = false;
   setViewTitle("inbox");
   setEmptyCopy("inbox");
   void reloadMessages();
@@ -268,10 +246,6 @@ export async function switchNav(view) {
     state.starredOnly = false;
     paintStarredBtn();
   }
-  if (state.unreadOnly) {
-    state.unreadOnly = false;
-    paintUnreadBtn();
-  }
   state.currentView = view;
   setViewTitle(view);
   if (appEl) {
@@ -289,17 +263,14 @@ export async function switchNav(view) {
   if (streamTrashHeader) streamTrashHeader.hidden = true;
   noticeEl.hidden = false;
   noticeEl.textContent = "";
-  listEl.replaceChildren();
+  state.listLoadToken += 1;
+  state.openFirstAfterLoad = false;
   state.cursor = null;
   state.loadingMore = false;
 
   if (view === "inbox" || view === "spam" || view === "trash") {
-    state.selectedMailId = null;
+    state.openFirstAfterLoad = true;
     state.readingSentId = null;
-    state.openDetail = null;
-    if (mailDetailEl) mailDetailEl.hidden = true;
-    if (mailLoadingEl) mailLoadingEl.hidden = true;
-    if (mailEmptyEl) mailEmptyEl.hidden = false;
   }
 
   setMobilePane("list");

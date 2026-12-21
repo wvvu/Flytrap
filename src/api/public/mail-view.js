@@ -29,7 +29,6 @@ import {
   mailDetailEl,
   mailEmptyEl,
   mailLoadingEl,
-  mailSandbox,
   noticeEl,
   plainTextBody,
   queryInput,
@@ -80,7 +79,8 @@ export function syncListLabel() {
   if (state.currentView === "inbox") {
     labelInput.value = state.inboxPromoOnly ? "unsolicited-admin" : "legit";
   } else if (state.currentView === "spam") {
-    labelInput.value = filterSelect ? filterSelect.value : "not-legit";
+    const filter = filterSelect ? filterSelect.value : "not-legit";
+    labelInput.value = filter === "unread" ? "not-legit" : filter;
   }
 }
 
@@ -98,7 +98,7 @@ export function staysInList(newLabel) {
   if (state.currentView !== "spam") return true;
   const filter = filterSelect ? filterSelect.value : "not-legit";
   if (!filter) return true;
-  if (filter === "not-legit") return Boolean(norm) && norm !== "legit";
+  if (filter === "not-legit" || filter === "unread") return Boolean(norm) && norm !== "legit";
   return norm === filter;
 }
 
@@ -120,11 +120,12 @@ export function scopeQuerySuffix() {
 
 export async function reloadMessages() {
   const token = ++state.listLoadToken;
+  const openFirst = state.openFirstAfterLoad;
+  state.openFirstAfterLoad = false;
   state.cursor = null;
   state.loadingMore = false;
-  listEl.replaceChildren();
   noticeEl.textContent = "";
-  const ok = await loadMessagesPage(true, token);
+  const ok = await loadMessagesPage(true, token, openFirst);
   if (ok === false) return false;
   if (token !== state.listLoadToken) return;
   maybeLoadMore();
@@ -132,11 +133,12 @@ export async function reloadMessages() {
 
 export async function reloadTrash() {
   const token = ++state.listLoadToken;
+  const openFirst = state.openFirstAfterLoad;
+  state.openFirstAfterLoad = false;
   state.cursor = null;
   state.loadingMore = false;
-  listEl.replaceChildren();
   noticeEl.textContent = "";
-  await loadMessagesPage(true, token);
+  await loadMessagesPage(true, token, openFirst);
   if (token !== state.listLoadToken) return;
   maybeLoadMore();
 }
@@ -164,7 +166,7 @@ export async function loadMoreMessages() {
   if (state.cursor && state.cursor !== previous && state.currentMessages.length > beforeCount) maybeLoadMore();
 }
 
-export async function loadMessagesPage(replace, token) {
+export async function loadMessagesPage(replace, token, openFirstRequested = false) {
   const params = new URLSearchParams();
   if (state.currentView === "trash") {
     params.set("trashed", "true");
@@ -179,7 +181,7 @@ export async function loadMessagesPage(replace, token) {
   }
   appendScopeParams(params);
   if (state.starredOnly && state.currentView === "inbox") params.set("starred", "true");
-  if (state.unreadOnly && state.currentView === "inbox") params.set("unread", "true");
+  if (state.currentView === "spam" && filterSelect?.value === "unread") params.set("unread", "true");
   params.set("limit", "40");
   if (!replace && state.cursor) params.set("cursor", state.cursor);
 
@@ -187,18 +189,31 @@ export async function loadMessagesPage(replace, token) {
     const page = await request("/v1/messages?" + params.toString());
     if (token !== state.listLoadToken) return;
     const items = Array.isArray(page.items) ? page.items : [];
-    if (replace) state.currentMessages = items;
-    else state.currentMessages = state.currentMessages.concat(items);
+    const openFirst = replace && (openFirstRequested || (!state.selectedMailId && !state.skipFirstOpen));
+    const folderSwitch = replace && openFirstRequested;
+    if (replace) {
+      state.currentMessages = items;
+      listEl.replaceChildren();
+    } else {
+      state.currentMessages = state.currentMessages.concat(items);
+    }
 
     if (replace && items.length === 0) {
       noticeEl.textContent =
         state.currentView === "trash"
           ? "垃圾桶空空如也"
-          : state.unreadOnly && state.currentView === "inbox"
-            ? "没有未读邮件"
+          : state.currentView === "spam" && filterSelect?.value === "unread"
+            ? "没有未读的已拦截邮件"
             : state.starredOnly
               ? "没有星标邮件"
               : "没有匹配的邮件";
+      if (folderSwitch) {
+        state.selectedMailId = null;
+        state.readingSentId = null;
+        state.openDetail = null;
+        state.currentFromAddress = "";
+        showReaderEmpty();
+      }
     }
 
     for (const item of items) {
@@ -206,7 +221,7 @@ export async function loadMessagesPage(replace, token) {
     }
     state.cursor = page.nextCursor || null;
 
-    if (replace && items.length > 0 && !state.selectedMailId && !state.skipFirstOpen) {
+    if (openFirst && items.length > 0 && !state.skipFirstOpen) {
       void selectMail(items[0].id, { keepListOnNarrow: true });
     }
     return true;
@@ -380,46 +395,83 @@ export function refreshShownNames() {
   }
 }
 
+let mailLoadingTimer = 0;
+let mailPendingTimer = 0;
+let sandboxFront = 0;
+let sandboxTicket = 0;
+
+function armReaderWait(token) {
+  window.clearTimeout(mailLoadingTimer);
+  window.clearTimeout(mailPendingTimer);
+  const open = Boolean(mailDetailEl && !mailDetailEl.hidden);
+  if (open) {
+    mailPendingTimer = window.setTimeout(() => {
+      if (token !== state.mailLoadToken) return;
+      if (mailDetailEl && !mailDetailEl.hidden) mailDetailEl.classList.add("is-pending");
+    }, 160);
+    return;
+  }
+  mailLoadingTimer = window.setTimeout(() => {
+    if (token !== state.mailLoadToken) return;
+    if (mailDetailEl && !mailDetailEl.hidden) return;
+    if (mailEmptyEl) mailEmptyEl.hidden = true;
+    if (mailLoadingEl) mailLoadingEl.hidden = false;
+  }, 180);
+}
+
+function revealMailDetail() {
+  window.clearTimeout(mailLoadingTimer);
+  window.clearTimeout(mailPendingTimer);
+  if (mailLoadingEl) mailLoadingEl.hidden = true;
+  if (mailEmptyEl) mailEmptyEl.hidden = true;
+  if (!mailDetailEl) return;
+  const firstShow = mailDetailEl.hidden;
+  mailDetailEl.hidden = false;
+  mailDetailEl.classList.remove("is-pending");
+  if (!firstShow) return;
+  mailDetailEl.classList.remove("is-entering");
+  void mailDetailEl.offsetWidth;
+  mailDetailEl.classList.add("is-entering");
+}
+
+function showReaderEmpty() {
+  window.clearTimeout(mailLoadingTimer);
+  window.clearTimeout(mailPendingTimer);
+  if (mailDetailEl) {
+    mailDetailEl.classList.remove("is-pending", "is-entering");
+    mailDetailEl.hidden = true;
+  }
+  if (mailLoadingEl) mailLoadingEl.hidden = true;
+  if (mailEmptyEl) mailEmptyEl.hidden = false;
+}
+
 export async function selectMail(id, options = {}) {
   const token = ++state.mailLoadToken;
   state.selectedMailId = id;
   state.readingSentId = null;
   state.openDetail = null;
-  if (btnStarDetail) btnStarDetail.hidden = false;
-  showInboundExtras(true);
-  if (detailVerdictSelect) detailVerdictSelect.hidden = false;
-  if (btnReply) btnReply.hidden = true;
-  if (btnMarkUnread) btnMarkUnread.hidden = true;
-  if (threadBox) threadBox.hidden = true;
   state.allowExternalImages = false;
   state.sandboxExpanded = false;
   if (btnExpandPreview) btnExpandPreview.textContent = "展开高度";
-  if (btnLoadImages) {
-    btnLoadImages.hidden = true;
-    btnLoadImages.disabled = false;
-    btnLoadImages.textContent = "显示图片";
-  }
-  const guard = document.querySelector("#preview-guard");
-  if (guard) guard.textContent = "";
   if (!options.keepListOnNarrow) setMobilePane("detail");
-
-  if (sectionUrls) sectionUrls.open = false;
 
   document.querySelectorAll(".mail-item").forEach((el) => {
     if (el.dataset.id === id) el.classList.add("selected");
     else el.classList.remove("selected");
   });
   markOpened(id);
-
-  mailEmptyEl.hidden = true;
-  mailDetailEl.hidden = true;
-  if (mailLoadingEl) mailLoadingEl.hidden = false;
-  mailSandbox.removeAttribute("srcdoc");
+  armReaderWait(token);
+  const htmlTask = loadMailHtml(id, token);
 
   try {
     const suffix = scopeQuerySuffix();
     const detail = await request("/v1/messages/" + encodeURIComponent(id) + suffix);
     if (token !== state.mailLoadToken) return;
+    const htmlPayload = await htmlTask;
+    if (token !== state.mailLoadToken) return;
+    showInboundExtras(true);
+    if (detailVerdictSelect) detailVerdictSelect.hidden = false;
+    if (sectionUrls) sectionUrls.open = false;
     if (detailSubject) detailSubject.textContent = detail.subject || "(无主题)";
     const rawFrom = detail.from || detail.envelopeFrom || "";
     if (detailFrom) {
@@ -538,24 +590,16 @@ export async function selectMail(id, options = {}) {
     state.currentMailPlain = plainText;
     plainTextBody.textContent = state.currentMailPlain || "(正文为空)";
     rawHeaders.textContent = formatRawHeaders(detail);
-    if (mailLoadingEl) mailLoadingEl.hidden = true;
-    mailDetailEl.hidden = false;
-
-    const htmlReady = loadMailHtml(id, token);
-    void (async () => {
-      const headers = await htmlReady;
-      if (token !== state.mailLoadToken) return;
-      if (headers && headers.trim()) {
-        rawHeaders.textContent = headers;
-        return;
-      }
-      await loadRawHeaders(id, token, detail);
-    })();
+    state.currentMailHtml = htmlPayload?.html || "";
+    const headers = htmlPayload?.headers;
+    if (headers && headers.trim()) rawHeaders.textContent = headers;
+    renderSandboxHtml(state.currentMailHtml);
+    revealMailDetail();
+    if (!headers || !headers.trim()) void loadRawHeaders(id, token, detail);
     void loadThread(id, token);
   } catch (err) {
     if (token !== state.mailLoadToken) return;
-    if (mailLoadingEl) mailLoadingEl.hidden = true;
-    mailDetailEl.hidden = false;
+    revealMailDetail();
     if (btnReply) btnReply.hidden = true;
     if (btnMarkUnread) btnMarkUnread.hidden = true;
     if (threadBox) threadBox.hidden = true;
@@ -568,14 +612,13 @@ export async function loadMailHtml(id, token) {
   try {
     const res = await request("/v1/messages/" + encodeURIComponent(id) + "/html");
     if (token !== state.mailLoadToken) return null;
-    state.currentMailHtml = res.html || "";
-    renderSandboxHtml(state.currentMailHtml);
-    return typeof res.headers === "string" ? res.headers : null;
+    return {
+      html: typeof res.html === "string" ? res.html : "",
+      headers: typeof res.headers === "string" ? res.headers : null,
+    };
   } catch {
     if (token !== state.mailLoadToken) return null;
-    state.currentMailHtml = "";
-    renderSandboxHtml("");
-    return null;
+    return { html: "", headers: null };
   }
 }
 
@@ -783,9 +826,7 @@ export function paintSentLetter(letter) {
   state.sandboxExpanded = false;
   renderSandboxHtml("");
   switchTab("ai");
-  mailEmptyEl.hidden = true;
-  if (mailLoadingEl) mailLoadingEl.hidden = true;
-  mailDetailEl.hidden = false;
+  revealMailDetail();
 }
 
 export function syncSandboxSizing(html) {
@@ -802,6 +843,49 @@ export function syncSandboxSizing(html) {
 export function toggleSandboxExpand() {
   state.sandboxExpanded = !state.sandboxExpanded;
   syncSandboxSizing(state.currentMailHtml);
+}
+
+function sandboxFrames() {
+  if (!sandboxWrap) return [];
+  return Array.from(sandboxWrap.querySelectorAll("iframe"));
+}
+
+function presentSandbox(frame) {
+  const frames = sandboxFrames();
+  frame.classList.add("is-shown");
+  frame.removeAttribute("aria-hidden");
+  frame.removeAttribute("inert");
+  for (const other of frames) {
+    if (other === frame) continue;
+    other.classList.remove("is-shown");
+    other.setAttribute("aria-hidden", "true");
+    other.setAttribute("inert", "");
+  }
+  const index = frames.indexOf(frame);
+  if (index >= 0) sandboxFront = index;
+}
+
+// 新正文写进看不见的那一帧，load 后再淡入。srcdoc 一换就会先露出浏览器默认白画布，深色模式下直接写正在显示的 iframe 会闪一下。
+function swapSandbox(doc) {
+  const frames = sandboxFrames();
+  if (frames.length === 0) return;
+  if (frames.length === 1) {
+    frames[0].setAttribute("srcdoc", doc);
+    return;
+  }
+  const back = frames[sandboxFront === 0 ? 1 : 0];
+  const ticket = ++sandboxTicket;
+  back.dataset.ticket = String(ticket);
+  const onLoad = () => {
+    back.removeEventListener("load", onLoad);
+    if (back.dataset.ticket !== String(ticket)) return;
+    requestAnimationFrame(() => {
+      if (back.dataset.ticket !== String(ticket)) return;
+      presentSandbox(back);
+    });
+  };
+  back.addEventListener("load", onLoad);
+  back.setAttribute("srcdoc", doc);
 }
 
 export function renderSandboxHtml(html) {
@@ -831,7 +915,7 @@ export function renderSandboxHtml(html) {
   const linked = openMailLinks(body);
   const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; style-src 'unsafe-inline'; img-src ${imgSrc}; font-src data:;">`;
   const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">${csp}<style>${scrollbarCss}html,body{margin:0;}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;line-height:1.62;padding:${bodyPad};word-break:break-word;}${canvasCss}img{max-width:100%;height:auto;}</style></head><body>${linked}</body></html>`;
-  mailSandbox.setAttribute("srcdoc", doc);
+  swapSandbox(doc);
   const hint = document.querySelector("#preview-guard");
   if (hint) {
     hint.hidden = remoteCount === 0;
@@ -894,7 +978,7 @@ export async function handleMarkAllRead(room = "inbox") {
   if (spamReadAllBtn) spamReadAllBtn.disabled = true;
   const label =
     room === "spam"
-      ? filterSelect && filterSelect.value
+      ? filterSelect && filterSelect.value && filterSelect.value !== "unread"
         ? filterSelect.value
         : "not-legit"
       : state.inboxPromoOnly

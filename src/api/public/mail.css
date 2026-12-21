@@ -261,6 +261,21 @@ button.mail-item {
   flex-direction: column;
   gap: 16px;
   min-height: 100%;
+  transition: opacity 0.18s ease;
+}
+
+.detail-card.is-pending {
+  opacity: 0.55;
+}
+
+.detail-card.is-entering,
+#mail-loading:not([hidden]) {
+  animation: reader-in 0.2s ease;
+}
+
+@keyframes reader-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .detail-header {
@@ -544,6 +559,7 @@ button.thread-row:hover {
 
 .tab-panel.active {
   display: flex;
+  animation: reader-in 0.16s ease;
 }
 
 /* AI 摘要卡片 */
@@ -615,6 +631,7 @@ button.thread-row:hover {
 }
 
 .inlined-sandbox-wrap {
+  position: relative;
   width: 100%;
   height: 580px;
   min-height: 220px;
@@ -622,7 +639,7 @@ button.thread-row:hover {
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--bg-card);
+  background: var(--bg-stream);
   transition: height 0.18s ease;
 }
 
@@ -635,11 +652,39 @@ button.thread-row:hover {
 }
 
 .inlined-sandbox-wrap iframe {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border: none;
-  background: transparent;
   display: block;
+  background: #151515;
+  color-scheme: dark;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+[data-theme="light"] .inlined-sandbox-wrap iframe {
+  background: #ffffff;
+  color-scheme: light;
+}
+
+.inlined-sandbox-wrap iframe.is-shown {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-card,
+  .detail-card.is-entering,
+  .inlined-sandbox-wrap iframe,
+  .tab-panel.active,
+  #mail-loading:not([hidden]) {
+    animation: none;
+    transition: none;
+  }
 }
 
 /* 外链、附件、信头 */

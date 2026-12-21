@@ -162,7 +162,6 @@
             <h2 id="stream-title">收件箱</h2>
             <div class="stream-actions">
               <button type="button" id="btn-read-all" class="pill pill-subtle" title="当前列表全部标为已读" hidden>全部已读</button>
-              <button type="button" id="btn-unread-filter" class="pill" title="只看未读" aria-pressed="false">未读</button>
               <button type="button" id="btn-promo" class="pill pill-promo" title="只看推广" aria-pressed="false">推广<span id="promo-unread-badge" class="pill-corner-badge" hidden></span></button>
               <button type="button" id="btn-starred-filter" class="pill pill-star" title="只看星标" aria-pressed="false">星标</button>
               <button type="button" id="btn-refresh" class="btn-icon" title="刷新 (R)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
@@ -208,11 +207,12 @@
           </div>
           <div class="stream-filter-bar">
             <select id="filter-select" class="stream-filter-select" title="按分类筛选已拦截邮件">
-              <option value="not-legit" selected>全部拦截</option>
+              <option value="not-legit" selected>拦截</option>
               <option value="phish" title="phish">钓鱼</option>
               <option value="spam" title="spam">垃圾</option>
               <option value="unsolicited-admin" title="unsolicited-admin">推广</option>
-              <option value="">全部（含正常）</option>
+              <option value="unread">未读</option>
+              <option value="">所有来信</option>
             </select>
           </div>
         </div>
@@ -342,7 +342,8 @@
                   </div>
                 </div>
                 <div id="sandbox-wrap" class="html-container inlined-sandbox-wrap">
-                  <iframe id="mail-sandbox" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="邮件正文预览"></iframe>
+                  <iframe class="mail-frame is-shown" id="mail-sandbox" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="邮件正文预览"></iframe>
+                  <iframe class="mail-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="邮件正文预览" aria-hidden="true" inert></iframe>
                 </div>
               </section>
 

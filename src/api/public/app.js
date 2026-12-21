@@ -48,7 +48,6 @@ import {
   btnStarDetail,
   settingsThemeBtn,
   starredFilterBtn,
-  unreadFilterBtn,
   queryInput,
   railComposeBtn,
   readAllBtn,
@@ -79,7 +78,7 @@ import {
   toggleShortcutsModal,
 } from "./ui.js";
 import { debounce, hashMailId } from "./util.js";
-import { closeSettings, initTheme, openSettings, revealApp, setPromoMode, setStarredMode, setUnreadMode, switchNav, toggleTheme } from "./shell.js";
+import { closeSettings, initTheme, openSettings, revealApp, setPromoMode, setStarredMode, switchNav, toggleTheme } from "./shell.js";
 import {
   closeReset,
   finishReset,
@@ -249,7 +248,6 @@ refreshBtn?.addEventListener("click", () => void reloadMessages());
 readAllBtn?.addEventListener("click", () => void handleMarkAllRead("inbox"));
 spamReadAllBtn?.addEventListener("click", () => void handleMarkAllRead("spam"));
 promoBtn?.addEventListener("click", () => setPromoMode(!state.inboxPromoOnly));
-unreadFilterBtn?.addEventListener("click", () => setUnreadMode(!state.unreadOnly));
 starredFilterBtn?.addEventListener("click", () => setStarredMode(!state.starredOnly));
 btnStarDetail?.addEventListener("click", () => {
   if (!state.selectedMailId || state.readingSentId) return;
@@ -272,18 +270,28 @@ function clearOpenLetter() {
 
 adminScopeSelect?.addEventListener("change", () => {
   state.adminScope = adminScopeSelect.value || "mine";
-  clearOpenLetter();
   void refreshUnread();
+  if (state.currentView === "send") {
+    clearOpenLetter();
+    void loadSendPage();
+    return;
+  }
+  state.openFirstAfterLoad = true;
+  state.readingSentId = null;
   if (state.currentView === "trash") void reloadTrash();
-  else if (state.currentView === "send") void loadSendPage();
   else void reloadMessages();
 });
 
 domainFilterSelect?.addEventListener("change", () => {
   state.domainFilter = domainFilterSelect.value || "";
-  clearOpenLetter();
+  if (state.currentView === "send") {
+    clearOpenLetter();
+    renderSentList();
+    return;
+  }
+  state.openFirstAfterLoad = true;
+  state.readingSentId = null;
   if (state.currentView === "trash") void reloadTrash();
-  else if (state.currentView === "send") renderSentList();
   else void reloadMessages();
 });
 
@@ -801,7 +809,7 @@ export async function pollLive() {
     if (q) params.set("q", q);
     appendScopeParams(params);
     if (state.starredOnly && state.currentView === "inbox") params.set("starred", "true");
-    if (state.unreadOnly && state.currentView === "inbox") params.set("unread", "true");
+    if (state.currentView === "spam" && filterSelect?.value === "unread") params.set("unread", "true");
     const page = await request("/v1/messages?" + params.toString());
     if (token !== state.listLoadToken) return;
     const items = Array.isArray(page.items) ? page.items : [];
