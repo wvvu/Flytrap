@@ -263,16 +263,6 @@ button.mail-item {
   min-height: 100%;
 }
 
-.detail-card.is-entering,
-#mail-loading:not([hidden]) {
-  animation: reader-in 0.2s ease;
-}
-
-@keyframes reader-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 .detail-header {
   display: flex;
   flex-direction: column;
@@ -554,7 +544,6 @@ button.thread-row:hover {
 
 .tab-panel.active {
   display: flex;
-  animation: reader-in 0.16s ease;
 }
 
 /* AI 摘要卡片 */
@@ -657,7 +646,6 @@ button.thread-row:hover {
   color-scheme: dark;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease;
 }
 
 [data-theme="light"] .inlined-sandbox-wrap iframe {
@@ -669,17 +657,6 @@ button.thread-row:hover {
   opacity: 1;
   pointer-events: auto;
   z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .detail-card,
-  .detail-card.is-entering,
-  .inlined-sandbox-wrap iframe,
-  .tab-panel.active,
-  #mail-loading:not([hidden]) {
-    animation: none;
-    transition: none;
-  }
 }
 
 /* 外链、附件、信头 */

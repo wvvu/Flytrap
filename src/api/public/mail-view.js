@@ -415,18 +415,12 @@ function revealMailDetail() {
   if (mailLoadingEl) mailLoadingEl.hidden = true;
   if (mailEmptyEl) mailEmptyEl.hidden = true;
   if (!mailDetailEl) return;
-  const firstShow = mailDetailEl.hidden;
   mailDetailEl.hidden = false;
-  if (!firstShow) return;
-  mailDetailEl.classList.remove("is-entering");
-  void mailDetailEl.offsetWidth;
-  mailDetailEl.classList.add("is-entering");
 }
 
 function showReaderEmpty() {
   window.clearTimeout(mailLoadingTimer);
   if (mailDetailEl) {
-    mailDetailEl.classList.remove("is-entering");
     mailDetailEl.hidden = true;
   }
   if (mailLoadingEl) mailLoadingEl.hidden = true;
@@ -853,7 +847,7 @@ function presentSandbox(frame) {
   if (index >= 0) sandboxFront = index;
 }
 
-// 新正文写进看不见的那一帧，load 后再淡入。srcdoc 一换就会先露出浏览器默认白画布，深色模式下直接写正在显示的 iframe 会闪一下。
+// 新正文写进看不见的那一帧，load 后再换上。srcdoc 一换就会先露出浏览器默认白画布，深色模式下直接写正在显示的 iframe 会闪一下。
 function swapSandbox(doc) {
   const frames = sandboxFrames();
   if (frames.length === 0) return;
