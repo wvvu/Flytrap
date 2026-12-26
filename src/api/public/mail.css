@@ -261,11 +261,6 @@ button.mail-item {
   flex-direction: column;
   gap: 16px;
   min-height: 100%;
-  transition: opacity 0.18s ease;
-}
-
-.detail-card.is-pending {
-  opacity: 0.55;
 }
 
 .detail-card.is-entering,

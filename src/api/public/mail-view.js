@@ -396,21 +396,12 @@ export function refreshShownNames() {
 }
 
 let mailLoadingTimer = 0;
-let mailPendingTimer = 0;
 let sandboxFront = 0;
 let sandboxTicket = 0;
 
 function armReaderWait(token) {
   window.clearTimeout(mailLoadingTimer);
-  window.clearTimeout(mailPendingTimer);
-  const open = Boolean(mailDetailEl && !mailDetailEl.hidden);
-  if (open) {
-    mailPendingTimer = window.setTimeout(() => {
-      if (token !== state.mailLoadToken) return;
-      if (mailDetailEl && !mailDetailEl.hidden) mailDetailEl.classList.add("is-pending");
-    }, 160);
-    return;
-  }
+  if (mailDetailEl && !mailDetailEl.hidden) return;
   mailLoadingTimer = window.setTimeout(() => {
     if (token !== state.mailLoadToken) return;
     if (mailDetailEl && !mailDetailEl.hidden) return;
@@ -421,13 +412,11 @@ function armReaderWait(token) {
 
 function revealMailDetail() {
   window.clearTimeout(mailLoadingTimer);
-  window.clearTimeout(mailPendingTimer);
   if (mailLoadingEl) mailLoadingEl.hidden = true;
   if (mailEmptyEl) mailEmptyEl.hidden = true;
   if (!mailDetailEl) return;
   const firstShow = mailDetailEl.hidden;
   mailDetailEl.hidden = false;
-  mailDetailEl.classList.remove("is-pending");
   if (!firstShow) return;
   mailDetailEl.classList.remove("is-entering");
   void mailDetailEl.offsetWidth;
@@ -436,9 +425,8 @@ function revealMailDetail() {
 
 function showReaderEmpty() {
   window.clearTimeout(mailLoadingTimer);
-  window.clearTimeout(mailPendingTimer);
   if (mailDetailEl) {
-    mailDetailEl.classList.remove("is-pending", "is-entering");
+    mailDetailEl.classList.remove("is-entering");
     mailDetailEl.hidden = true;
   }
   if (mailLoadingEl) mailLoadingEl.hidden = true;
