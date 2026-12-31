@@ -113,6 +113,7 @@ curl -X POST https://mail.example.com/v1/ingest/sms \
 | `PANEL_BASE_URL` | 空 | 通知内直达邮件的外部地址前缀 |
 | `SMS_INGEST_TOKEN` / `SMS_DOMAIN` | 空 / `sms.local` | 短信接入鉴权令牌与虚拟域名 |
 | `SMTP_PORT` / `API_PORT` | `2525` / `8080` | 入站 SMTP 与 Web 面板监听端口 |
+| `TRUST_PROXY` | `loopback,uniquelocal` | 信任的反代来源（支持 `false`、`true` 或逗号分隔 IP/CIDR/`loopback`/`linklocal`/`uniquelocal`） |
 
 ## 本地开发
 
@@ -125,6 +126,11 @@ npm run build                 # 构建生产产物
 node dist/main.js --check     # 校验配置与数据库迁移后退出
 node dist/main.js --rebuild   # 从磁盘原文全量重建 SQLite 索引
 ```
+
+## 安全与备份
+
+- **备份即密钥**：SQLite 数据库（`data/db/mail.db`）中保存 AI 通道 API Key、DKIM 私钥 PEM 与会话记录。请按密钥级别保护数据目录权限，异地备份建议加密后再上传。
+- **反代信任边界**：面板默认仅信任回环与内网（含 Docker 网桥）反代传入的 `X-Forwarded-*` 请求头，不建议将 8080 直接暴露公网；若前置外部 CDN / 负载均衡，请显式通过 `TRUST_PROXY` 指定代理网段。
 
 ## 说明
 

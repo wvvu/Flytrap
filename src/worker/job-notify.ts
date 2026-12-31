@@ -9,6 +9,7 @@ import { extractFallbackOtp } from "../mail/otp.js";
 import { parsedSchema } from "../mail/parse.js";
 import { createBarkNotifier, isBarkUrl } from "../notify/bark.js";
 import type { Notifier, NotifyInput } from "../notify/types.js";
+import type { HostLookup } from "../notify/url-guard.js";
 import { createWebhookNotifier } from "../notify/webhook.js";
 
 export interface NotifyJobDeps {
@@ -19,6 +20,8 @@ export interface NotifyJobDeps {
   notifyLabels: readonly string[];
   notifyMinConfidence: number;
   panelBaseUrl: string;
+  webhookFetch?: typeof fetch;
+  webhookLookup?: HostLookup;
 }
 
 export async function runNotifyJob(deps: NotifyJobDeps, job: JobRow): Promise<void> {
@@ -102,11 +105,15 @@ export async function runNotifyJob(deps: NotifyJobDeps, job: JobRow): Promise<vo
           url: personal.notifyWebhookUrl,
           bearer: personal.notifyWebhookBearer || undefined,
           blockPrivate,
+          fetchImpl: deps.webhookFetch,
+          lookup: deps.webhookLookup,
         })
       : createWebhookNotifier({
           url: personal.notifyWebhookUrl,
           bearer: personal.notifyWebhookBearer || undefined,
           blockPrivate,
+          fetchImpl: deps.webhookFetch,
+          lookup: deps.webhookLookup,
         });
     await notifier.notify(input);
     done.push(channelId);

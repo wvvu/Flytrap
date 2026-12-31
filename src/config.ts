@@ -1,3 +1,4 @@
+import { isIPv4, isIPv6 } from "node:net";
 import { hostname } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -5,6 +6,10 @@ import { defaultPromptsDir } from "./paths.js";
 
 const LABELS = ["legit", "spam", "phish", "malware", "gray", "unsolicited-admin"] as const;
 const ROLES = ["smtp", "worker", "api"] as const;
+const PROXY_KEYWORDS = new Set(["loopback", "linklocal", "uniquelocal"]);
+
+export const DEFAULT_TRUST_PROXY = ["loopback", "uniquelocal"] as const;
+export type TrustProxyValue = boolean | string[];
 
 const DOMAIN_RE =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -35,6 +40,7 @@ const draftSchema = z.object({
   smtpMaxDataPerHour: z.number().int().min(1).max(1_000_000),
   apiHost: z.string().min(1),
   apiPort: z.number().int().min(1).max(65535),
+  trustProxy: z.union([z.boolean(), z.array(z.string().min(1)).min(1)]),
   apiUsername: z.string().min(1).max(128),
   apiPassword: z.string().optional(),
   sessionSecret: z.string().optional(),
@@ -115,6 +121,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smtpMaxDataPerHour: pickInt(env, "SMTP_MAX_DATA_PER_HOUR", 120),
     apiHost: pick(env, "API_HOST", "127.0.0.1"),
     apiPort: pickInt(env, "API_PORT", 8080),
+    trustProxy: parseTrustProxy(pickOpt(env, "TRUST_PROXY")),
     apiUsername: pick(env, "API_USERNAME", "admin"),
     apiPassword: pickOpt(env, "API_PASSWORD"),
     sessionSecret: pickOpt(env, "SESSION_SECRET"),
@@ -247,6 +254,39 @@ function parseSmsDomain(raw: string): string {
     throw new ConfigError(`SMS_DOMAIN is invalid (${raw})`);
   }
   return cleaned;
+}
+
+export function parseTrustProxy(raw: string | undefined): TrustProxyValue {
+  if (raw === undefined) return [...DEFAULT_TRUST_PROXY];
+  const lower = raw.trim().toLowerCase();
+  if (lower === "false" || lower === "0" || lower === "off") return false;
+  if (lower === "true" || lower === "on") return true;
+  const parts = lower
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) throw new ConfigError("TRUST_PROXY is empty");
+  const out: string[] = [];
+  for (const part of parts) {
+    if (!isValidTrustProxyEntry(part)) {
+      throw new ConfigError(`TRUST_PROXY has an invalid entry (${part})`);
+    }
+    if (!out.includes(part)) out.push(part);
+  }
+  return out;
+}
+
+function isValidTrustProxyEntry(entry: string): boolean {
+  if (PROXY_KEYWORDS.has(entry)) return true;
+  const slash = entry.indexOf("/");
+  if (slash < 0) return isIPv4(entry) || isIPv6(entry);
+  const addr = entry.slice(0, slash);
+  const prefixRaw = entry.slice(slash + 1);
+  if (!/^\d+$/.test(prefixRaw)) return false;
+  const prefix = Number(prefixRaw);
+  if (isIPv4(addr)) return prefix >= 0 && prefix <= 32;
+  if (isIPv6(addr)) return prefix >= 0 && prefix <= 128;
+  return false;
 }
 
 function isHttpUrl(value: string): boolean {

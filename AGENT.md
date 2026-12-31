@@ -18,7 +18,7 @@
 - `src/worker/`：异步队列调度（`job-auth`、`job-parse`、`job-classify`、`job-notify`、`job-send`）与磁盘告警。
 - `src/ai/`、`src/notify/`：Gemini / OpenAI-compat 分类、密钥池轮换、探针（`probe.ts`）；全局 Telegram 与按人分流 Webhook。
 - `src/db/repos/`：`users.ts`（账号与四级路由）、`messages.ts`（读时可见性、脱敏与引用计数删除）、`outbox.ts`、`settings.ts`、`jobs.ts`、`audit.ts`、`attachments.ts`、`thread.ts`。
-- `src/api/`：`app.ts`（Fastify 路由与权限守卫）、`session-store.ts`、`password.ts`、`static.ts`。
+- `src/api/`：`app.ts`（Fastify 插件与权限守卫）、`context.ts`（共享上下文与视角辅助）、`routes/`（`auth` / `messages` / `outbox` / `settings` / `ops` / `users` / `sms`）、`session-store.ts`、`password.ts`、`static.ts`。
 - `src/api/public/`：`boot.js` / `app.js`（启动与快捷键）、`state.js` / `net.js`（状态与 CSRF 请求）、`mail-view.js`（列表与阅读）、`send-view.js`（悬浮写信抽屉）、`users-view.js`（成员管理）、`settings-view.js`（五栏设置）、`dlq-view.js`（失败队列）、`util.js`（验证码提取与前端路由匹配）。
 
 ## 本地开发与验证

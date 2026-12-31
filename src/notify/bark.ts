@@ -1,5 +1,5 @@
 import type { Notifier, NotifyInput } from "./types.js";
-import { validateWebhookUrl } from "./url-guard.js";
+import { type HostLookup, postPinnedWebhook, resolvePublicAddresses, validateWebhookUrl } from "./url-guard.js";
 
 const LABEL_CN: Record<string, string> = {
   legit: "正常",
@@ -80,10 +80,10 @@ export function createBarkNotifier(options: {
   url: string;
   bearer?: string | undefined;
   fetchImpl?: typeof fetch;
+  lookup?: HostLookup;
   timeoutMs?: number;
   blockPrivate?: boolean;
 }): Notifier {
-  const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 10_000;
   return {
     id: "bark",
@@ -95,10 +95,28 @@ export function createBarkNotifier(options: {
         const { endpoint, hasGroupParam } = normalizeBarkEndpoint(validatedUrl);
         const headers: Record<string, string> = { "content-type": "application/json; charset=utf-8" };
         if (options.bearer) headers.authorization = `Bearer ${options.bearer}`;
+        const body = JSON.stringify(barkPayload(input, hasGroupParam ? {} : { defaultGroup: "Flytrap" }));
+
+        if (options.blockPrivate && !options.fetchImpl) {
+          const { status } = await postPinnedWebhook({
+            url: endpoint,
+            headers,
+            body,
+            timeoutMs,
+            lookup: options.lookup,
+          });
+          if (status < 200 || status >= 300) throw new Error(`bark ${status}`);
+          return;
+        }
+
+        if (options.blockPrivate && options.lookup) {
+          await resolvePublicAddresses(new URL(endpoint).hostname, options.lookup);
+        }
+        const fetchImpl = options.fetchImpl ?? fetch;
         const init: RequestInit = {
           method: "POST",
           headers,
-          body: JSON.stringify(barkPayload(input, hasGroupParam ? {} : { defaultGroup: "Flytrap" })),
+          body,
           signal: AbortSignal.timeout(timeoutMs),
         };
         if (options.blockPrivate) init.redirect = "error";

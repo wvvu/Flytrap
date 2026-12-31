@@ -22,6 +22,7 @@ import type { Classifier } from "../ai/classifier.js";
 import type { AppLog } from "../log.js";
 import type { Authenticator } from "../mail/auth.js";
 import type { Notifier } from "../notify/types.js";
+import type { HostLookup } from "../notify/url-guard.js";
 import type { MailSender } from "../mail/deliver.js";
 import { createMxSender, SMTP_SOCKET_TIMEOUT_MS } from "../mail/deliver.js";
 import { MISSING_API_KEY_MESSAGE, PoolCooldownError } from "../ai/pool.js";
@@ -45,6 +46,8 @@ export interface WorkerOptions {
   notifyMinConfidence: number;
   promptsDir: string;
   panelBaseUrl: string;
+  webhookFetch?: typeof fetch;
+  webhookLookup?: HostLookup;
   ehloName?: string;
   sendMail?: MailSender;
   pollMs?: number;
@@ -282,6 +285,8 @@ const JOB_HANDLERS: Record<string, JobHandler> = {
         notifyLabels: options.notifyLabels,
         notifyMinConfidence: options.notifyMinConfidence,
         panelBaseUrl: options.panelBaseUrl,
+        webhookFetch: options.webhookFetch,
+        webhookLookup: options.webhookLookup,
       },
       job,
     ),

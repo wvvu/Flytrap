@@ -330,6 +330,82 @@ test("login is limited to five attempts in five minutes", async () => {
   }
 });
 
+test("default TRUST_PROXY rejects forged X-Forwarded-For from public peers and trusts local/docker proxies", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flytrap-api-proxy-"));
+  const db = openDatabase(path.join(dir, "db", "mail.db"));
+  migrate(db, migrationsDir());
+  const app = await buildApi({
+    config: loadConfig({
+      NODE_ENV: "test",
+      ROLES: "api",
+      MAIL_DATA_DIR: dir,
+      ACCEPT_DOMAINS: "example.com",
+      API_PASSWORD: password,
+      SESSION_SECRET: secret,
+      CLASSIFIER: "fake",
+    }),
+    db,
+    codec: gzipCodec(),
+    log: false,
+  });
+  try {
+    const csrfRes = await app.inject({ method: "GET", url: "/v1/csrf", remoteAddress: "203.0.113.9" });
+    const cookie = mergeCookie("", csrfRes.headers["set-cookie"]);
+    const token = csrfRes.json().token as string;
+
+    // A public peer forging a different X-Forwarded-For per request stays in one rate-limit bucket
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/login",
+        remoteAddress: "203.0.113.9",
+        headers: {
+          cookie,
+          "x-csrf-token": token,
+          "content-type": "application/json",
+          "x-forwarded-for": `198.51.100.${attempt}`,
+        },
+        payload: { username: "admin", password: "nope" },
+      });
+      assert.equal(res.statusCode, 401);
+    }
+    const spoofBlocked = await app.inject({
+      method: "POST",
+      url: "/v1/login",
+      remoteAddress: "203.0.113.9",
+      headers: {
+        cookie,
+        "x-csrf-token": token,
+        "content-type": "application/json",
+        "x-forwarded-for": "198.51.100.99",
+      },
+      payload: { username: "admin", password: "nope" },
+    });
+    assert.equal(spoofBlocked.statusCode, 429);
+
+    // A Docker bridge proxy (uniquelocal) forwarding distinct client IPs isolates their buckets
+    for (let attempt = 1; attempt <= 6; attempt += 1) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/login",
+        remoteAddress: "172.18.0.1",
+        headers: {
+          cookie,
+          "x-csrf-token": token,
+          "content-type": "application/json",
+          "x-forwarded-for": `198.51.100.${10 + attempt}`,
+        },
+        payload: { username: "admin", password: "nope" },
+      });
+      assert.equal(res.statusCode, 401);
+    }
+  } finally {
+    await app.close();
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("dlq endpoints list, retry single and retry all dead jobs", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flytrap-dlq-"));
   const db = openDatabase(path.join(dir, "db", "mail.db"));

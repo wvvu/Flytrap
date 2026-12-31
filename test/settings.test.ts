@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -26,7 +27,9 @@ import {
   SettingsError,
 } from "../src/db/repos/settings.js";
 import { migrationsDir } from "../src/paths.js";
-import { validateWebhookUrl } from "../src/notify/url-guard.js";
+import { createBarkNotifier } from "../src/notify/bark.js";
+import { isForbiddenIp, resolvePublicAddresses, validateWebhookUrl } from "../src/notify/url-guard.js";
+import { createWebhookNotifier } from "../src/notify/webhook.js";
 import { runNotifyJob } from "../src/worker/job-notify.js";
 
 const silent = {
@@ -376,14 +379,79 @@ test("validateWebhookUrl checks scheme, control chars, and private/reserved IPv4
     "http://192.168.1.1/hook",
     "http://[::]/hook",
     "http://[::1]/hook",
+    "http://[100::1]/hook",
     "http://[fc00::1]/hook",
     "http://[fd12:3456::1]/hook",
     "http://[fe80::1]/hook",
+    "http://[fec0::1]/hook",
     "http://[::ffff:127.0.0.1]/hook",
     "http://[::ffff:7f00:1]/hook",
     "http://[::ffff:192.168.1.1]/hook",
+    "http://[64:ff9b::127.0.0.1]/hook",
+    "http://[2002:7f00:0001::1]/hook",
   ]) {
     assert.throws(() => validateWebhookUrl(forbidden, { blockPrivate: true }), { message: "forbidden webhook url" }, forbidden);
+  }
+});
+
+test("DNS-pinned webhook and Bark guard blocks domains resolving to private/loopback IPs before connect", async () => {
+  assert.equal(isForbiddenIp("93.184.216.34"), false);
+  assert.equal(isForbiddenIp("2606:2800:220:1:248:1893:25c8:1946"), false);
+  assert.equal(isForbiddenIp("127.0.0.1"), true);
+  assert.equal(isForbiddenIp("64:ff9b::169.254.169.254"), true);
+
+  const ok = await resolvePublicAddresses("hooks.example", async () => [{ address: "93.184.216.34", family: 4 }]);
+  assert.deepEqual(ok, [{ address: "93.184.216.34", family: 4 }]);
+
+  for (const resolved of [
+    [{ address: "127.0.0.1", family: 4 as const }],
+    [{ address: "169.254.169.254", family: 4 as const }],
+    [{ address: "::1", family: 6 as const }],
+    [{ address: "fc00::1", family: 6 as const }],
+    [{ address: "93.184.216.34", family: 4 as const }, { address: "10.0.0.5", family: 4 as const }],
+  ]) {
+    await assert.rejects(
+      () => resolvePublicAddresses("rebind.example", async () => resolved),
+      { message: "forbidden webhook url" },
+    );
+  }
+
+  let hits = 0;
+  const server = http.createServer((_req, res) => {
+    hits += 1;
+    res.writeHead(204).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+
+  const sampleInput = {
+    messageId: "msg_1",
+    subject: "hi",
+    from: "a@example.com",
+    label: "legit",
+    confidence: 0.9,
+    summary: "ok",
+    panelUrl: "http://127.0.0.1:8080/#/m/msg_1",
+  };
+
+  try {
+    const webhook = createWebhookNotifier({
+      url: `http://rebind.example:${address.port}/hook`,
+      blockPrivate: true,
+      lookup: async () => [{ address: "127.0.0.1", family: 4 }],
+    });
+    await assert.rejects(() => webhook.notify(sampleInput), { message: "forbidden webhook url" });
+
+    const bark = createBarkNotifier({
+      url: `http://rebind.example:${address.port}/device-key`,
+      blockPrivate: true,
+      lookup: async () => [{ address: "127.0.0.1", family: 4 }],
+    });
+    await assert.rejects(() => bark.notify(sampleInput), { message: "forbidden webhook url" });
+    assert.equal(hits, 0);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 

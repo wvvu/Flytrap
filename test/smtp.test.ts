@@ -263,6 +263,78 @@ test("a saved domain list replaces the environment list for the next recipient",
   }
 });
 
+test("concurrent DATA past the global inflight memory budget gets 452 and recovers once released", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flytrap-smtp-budget-"));
+  const db = openDatabase(path.join(dir, "db", "mail.db"));
+  migrate(db, migrationsDir());
+  const config = loadConfig({
+    NODE_ENV: "test",
+    ROLES: "smtp",
+    MAIL_DATA_DIR: dir,
+    ACCEPT_DOMAINS: "example.com",
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "2525",
+    SMTP_MAX_BYTES: "2048",
+    SMTP_MAX_CONN_PER_IP: "5",
+    CLASSIFIER: "fake",
+    COMPRESS: "gzip",
+    LOG_LEVEL: "error",
+  });
+  const smtp = await startSmtp({
+    config,
+    db,
+    codec: gzipCodec(),
+    log: silent,
+    port: 0,
+    maxInflightBytes: 800,
+  });
+  const first = openClient(smtp.port);
+  try {
+    assert.match(await first.next(), /^220 /);
+    first.socket.write("EHLO test.example\r\n");
+    assert.match(await first.next(), /^250 /);
+    first.socket.write("MAIL FROM:<a@b.c>\r\n");
+    assert.match(await first.next(), /^250 /);
+    first.socket.write("RCPT TO:<sink@example.com>\r\n");
+    assert.match(await first.next(), /^250 /);
+    first.socket.write("DATA\r\n");
+    assert.match(await first.next(), /^354 /);
+    // Hold ~600 bytes buffered without ending DATA
+    first.socket.write(`Subject: first\r\n\r\n${"a".repeat(600)}\r\n`);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    // A second concurrent DATA pushing total buffered bytes over 800 gets 452
+    const rejected = await session(smtp.port, [
+      "EHLO test.example\r\n",
+      "MAIL FROM:<a@b.c>\r\n",
+      "RCPT TO:<sink@example.com>\r\n",
+      "DATA\r\n",
+      `Subject: second\r\n\r\n${"b".repeat(400)}\r\n.\r\n`,
+    ]);
+    assert.match(rejected.join("\n"), /^452 /m);
+
+    // Finish the first message so its budget is released
+    first.socket.write(".\r\n");
+    assert.match(await first.next(), /^250 /);
+
+    // Subsequent message now fits comfortably
+    const after = await session(smtp.port, [
+      "EHLO test.example\r\n",
+      "MAIL FROM:<a@b.c>\r\n",
+      "RCPT TO:<sink@example.com>\r\n",
+      "DATA\r\n",
+      `Subject: third\r\n\r\n${"c".repeat(400)}\r\n.\r\n`,
+    ]);
+    assert.match(after.at(-1) ?? "", /^250 /);
+    assert.equal(count(db, "messages"), 2);
+  } finally {
+    first.socket.destroy();
+    await smtp.close();
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 async function session(port: number, commands: string[]): Promise<string[]> {
   const client = openClient(port);
   try {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { ConfigError, loadConfig, parseAcceptDomains } from "../src/config.js";
+import { ConfigError, loadConfig, parseAcceptDomains, parseTrustProxy } from "../src/config.js";
 import { appRoot } from "../src/paths.js";
 
 function env(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
@@ -148,12 +148,29 @@ test("sms ingest token and domain settings validate properly", () => {
   assert.throws(() => loadConfig(env({ SMS_DOMAIN: "*.sms.local" })), /SMS_DOMAIN/);
 });
 
+test("TRUST_PROXY defaults to loopback/uniquelocal and validates entries", () => {
+  assert.deepEqual(loadConfig(env()).trustProxy, ["loopback", "uniquelocal"]);
+  assert.equal(parseTrustProxy("false"), false);
+  assert.equal(parseTrustProxy("0"), false);
+  assert.equal(parseTrustProxy("true"), true);
+  assert.deepEqual(parseTrustProxy(" 127.0.0.1 , 172.16.0.0/12 , ::1 , fc00::/7 "), [
+    "127.0.0.1",
+    "172.16.0.0/12",
+    "::1",
+    "fc00::/7",
+  ]);
+  for (const invalid of ["1", "2", "10.0.0.0/33", "::1/129", "not-a-proxy", "127.0.0.1/abc"]) {
+    assert.throws(() => parseTrustProxy(invalid), ConfigError, invalid);
+  }
+});
+
 test(".env.example names the keys the process requires", () => {
   const example = fs.readFileSync(path.join(appRoot(), ".env.example"), "utf8");
   for (const key of [
     "ROLES",
     "MAIL_DATA_DIR",
     "ACCEPT_DOMAINS",
+    "TRUST_PROXY",
     "API_PASSWORD",
     "SESSION_SECRET",
     "OPENAI_BASE_URL",

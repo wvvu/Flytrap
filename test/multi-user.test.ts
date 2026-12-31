@@ -948,7 +948,6 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
   const db = openDatabase(path.join(dir, "db", "mail.db"));
   migrate(db, migrationsDir());
   let clock = Date.UTC(2026, 10, 19, 3, 0, 0);
-  const originalFetch = globalThis.fetch;
   const webhookHits: string[] = [];
   const globalHits: string[] = [];
 
@@ -999,7 +998,7 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
     });
     assert.equal(notify.statusCode, 200);
 
-    globalThis.fetch = (async (input) => {
+    const webhookFetch = (async (input) => {
       webhookHits.push(String(input));
       return new Response(null, { status: 204 });
     }) as typeof fetch;
@@ -1039,6 +1038,7 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
       notifyMinConfidence: 0,
       promptsDir: defaultPromptsDir(),
       panelBaseUrl: "http://127.0.0.1:8080",
+      webhookFetch,
       now: () => clock,
     };
     while (await processNext(workerOpts, "w1")) {
@@ -1063,7 +1063,6 @@ test("partial blocklists keep classification and the unblocked holder's webhook 
       .get(aliceId, shared.id) as { trashed_at: number | null } | undefined;
     assert.notEqual(aliceState?.trashed_at, null);
   } finally {
-    globalThis.fetch = originalFetch;
     await app.close();
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -1454,7 +1453,6 @@ test("a personal webhook is sent only to the resolved holder", async () => {
   const admin = jar();
   const alice = jar();
   const bob = jar();
-  const originalFetch = globalThis.fetch;
   const seen: Array<{ who: string; auth: string | null; panel: string }> = [];
 
   try {
@@ -1528,7 +1526,7 @@ test("a personal webhook is sent only to the resolved holder", async () => {
     assert.equal(JSON.stringify(audit).includes("alice-webhook-secret"), false);
     assert.equal(JSON.stringify(audit).includes("https://alice.hooks/in"), false);
 
-    globalThis.fetch = (async (input, init) => {
+    const webhookFetch = (async (input, init) => {
       const url = String(input);
       const headers = new Headers(init?.headers);
       const body = JSON.parse(String(init?.body)) as { url?: string };
@@ -1551,6 +1549,7 @@ test("a personal webhook is sent only to the resolved holder", async () => {
       notifyLabels: ["phish", "malware"],
       notifyMinConfidence: 0.6,
       panelBaseUrl: "http://127.0.0.1:8080/",
+      webhookFetch,
     };
 
     seedClassified(db, "msg_bob", "ab".repeat(32), ["bob@example.com"]);
@@ -1626,7 +1625,6 @@ test("a personal webhook is sent only to the resolved holder", async () => {
     assert.deepEqual(seen.map((item) => item.who), ["owner"]);
     assert.equal(seen[0]?.panel, "http://127.0.0.1:8080/#/m/msg_owner");
   } finally {
-    globalThis.fetch = originalFetch;
     await app.close();
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -1714,7 +1712,6 @@ test("personal webhook SSRF guard blocks private/loopback targets for members, a
   migrate(db, migrationsDir());
   const prevAllowPrivate = process.env.ALLOW_PRIVATE_WEBHOOK_URLS;
   delete process.env.ALLOW_PRIVATE_WEBHOOK_URLS;
-  const originalFetch = globalThis.fetch;
 
   const app = await buildApi({
     config: loadConfig({
@@ -1770,9 +1767,9 @@ test("personal webhook SSRF guard blocks private/loopback targets for members, a
     });
     assert.equal(ownerLocal.statusCode, 200);
 
-    // Worker passes redirect: "error" for member webhooks and re-validates private URLs before fetch
+    // Worker passes redirect: "error" for member webhooks and blocks DNS resolving to private IPs
     const redirects: Array<string | undefined> = [];
-    globalThis.fetch = (async (_input, init) => {
+    const webhookFetch = (async (_input, init) => {
       redirects.push(init?.redirect);
       return new Response(null, { status: 204 });
     }) as typeof fetch;
@@ -1793,10 +1790,32 @@ test("personal webhook SSRF guard blocks private/loopback targets for members, a
         notifyLabels: ["phish"],
         notifyMinConfidence: 0.6,
         panelBaseUrl: "http://127.0.0.1:8080",
+        webhookFetch,
       },
       notifyJob("job_redir", "msg_redir"),
     );
     assert.deepEqual(redirects, ["error"]);
+
+    // Without fetch stub, member webhook uses DNS-pinned lookup and blocks private IP resolution
+    seedClassified(db, "msg_rebind", "79".repeat(32), ["alice@example.com"]);
+    enqueueJob(db, { id: "job_rebind", type: "notify", messageId: "msg_rebind", now: 3 });
+    await assert.rejects(
+      () =>
+        runNotifyJob(
+          {
+            db,
+            log: silent,
+            now: () => 4,
+            notifiers: [],
+            notifyLabels: ["phish"],
+            notifyMinConfidence: 0.6,
+            panelBaseUrl: "http://127.0.0.1:8080",
+            webhookLookup: async () => [{ address: "127.0.0.1", family: 4 }],
+          },
+          notifyJob("job_rebind", "msg_rebind"),
+        ),
+      { message: "forbidden webhook url" },
+    );
 
     // ALLOW_PRIVATE_WEBHOOK_URLS=true unlocks private targets for members as well
     process.env.ALLOW_PRIVATE_WEBHOOK_URLS = "true";
@@ -1807,7 +1826,6 @@ test("personal webhook SSRF guard blocks private/loopback targets for members, a
     });
     assert.equal(allowedMember.statusCode, 200);
   } finally {
-    globalThis.fetch = originalFetch;
     if (prevAllowPrivate === undefined) delete process.env.ALLOW_PRIVATE_WEBHOOK_URLS;
     else process.env.ALLOW_PRIVATE_WEBHOOK_URLS = prevAllowPrivate;
     await app.close();

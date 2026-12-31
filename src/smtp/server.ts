@@ -27,6 +27,8 @@ export interface StartSmtpOptions {
   /** Overrides SMTP_PORT. Tests pass 0. */
   port?: number;
   now?: () => number;
+  /** Global concurrent DATA buffer budget in bytes. */
+  maxInflightBytes?: number;
   accept?: (input: AcceptInput) => Promise<{ id: string; sha256: string; duplicate: boolean; sizeBytes: number }>;
 }
 
@@ -41,6 +43,10 @@ export async function startSmtp(options: StartSmtpOptions): Promise<RunningSmtp>
   const accept = options.accept ?? ((input: AcceptInput) =>
     acceptMessage({ db, dataDir: config.mailDataDir, codec }, input));
   const limiter = new IpLimiter();
+  const budget = new ByteBudget(
+    options.maxInflightBytes ??
+      Math.max(config.smtpMaxBytes, Math.min(Math.max(config.smtpMaxBytes * 2, 64 * 1024 * 1024), 128 * 1024 * 1024)),
+  );
   const openSessions = new Set<string>();
   const inflight = new Set<Promise<void>>();
   let draining = false;
@@ -88,6 +94,7 @@ export async function startSmtp(options: StartSmtpOptions): Promise<RunningSmtp>
         callback,
         config,
         limiter,
+        budget,
         now,
         accept,
         log,
@@ -132,11 +139,12 @@ function handleData(input: {
   callback: (err?: Error | null) => void;
   config: Config;
   limiter: IpLimiter;
+  budget: ByteBudget;
   now: () => number;
   accept: NonNullable<StartSmtpOptions["accept"]>;
   log: SmtpLog;
 }): Promise<void> {
-  const { stream, session, config, limiter, log } = input;
+  const { stream, session, config, limiter, budget, log } = input;
   const ip = normalizeIp(session.remoteAddress);
   const rate = limiter.admitData(ip, input.now(), config.smtpMaxDataPerHour);
   if (!rate.accept) {
@@ -145,13 +153,20 @@ function handleData(input: {
 
   const chunks: Buffer[] = [];
   let size = 0;
+  let reserved = 0;
   let settled = false;
+  let ended = false;
   let tooBig = false;
+  let overBudget = false;
 
   const finish = (err?: Error) => {
     if (settled) return;
     settled = true;
     chunks.length = 0;
+    if (reserved > 0) {
+      budget.release(reserved);
+      reserved = 0;
+    }
     input.callback(err);
   };
 
@@ -162,21 +177,33 @@ function handleData(input: {
     };
 
     stream.on("data", (chunk: Buffer) => {
-      if (settled || tooBig) return;
-      size += chunk.length;
-      if (size > config.smtpMaxBytes || stream.sizeExceeded) {
+      if (settled || tooBig || overBudget) return;
+      if (size + chunk.length > config.smtpMaxBytes || stream.sizeExceeded) {
         tooBig = true;
         chunks.length = 0;
         stream.destroy();
         done(smtpError(552, "5.3.4 message size exceeds limit"));
         return;
       }
+      if (!budget.tryReserve(chunk.length)) {
+        overBudget = true;
+        chunks.length = 0;
+        stream.destroy();
+        done(smtpError(452, "4.3.1 server busy, try again later"));
+        return;
+      }
+      reserved += chunk.length;
+      size += chunk.length;
       chunks.push(chunk);
     });
 
     stream.on("error", () => {
       if (settled) return;
       chunks.length = 0;
+      if (overBudget) {
+        done(smtpError(452, "4.3.1 server busy, try again later"));
+        return;
+      }
       if (tooBig || stream.sizeExceeded || size > config.smtpMaxBytes) {
         done(smtpError(552, "5.3.4 message size exceeds limit"));
         return;
@@ -184,8 +211,19 @@ function handleData(input: {
       done(smtpError(451, "4.3.0 temporary failure"));
     });
 
+    stream.on("close", () => {
+      if (!ended && !settled) {
+        done(smtpError(451, "4.3.0 temporary failure"));
+      }
+    });
+
     stream.on("end", () => {
+      ended = true;
       if (settled) return;
+      if (overBudget) {
+        done(smtpError(452, "4.3.1 server busy, try again later"));
+        return;
+      }
       if (tooBig || stream.sizeExceeded || size > config.smtpMaxBytes) {
         chunks.length = 0;
         done(smtpError(552, "5.3.4 message size exceeds limit"));
@@ -280,6 +318,22 @@ function smtpError(responseCode: number, message: string): Error & { responseCod
   const err = new Error(message) as Error & { responseCode: number };
   err.responseCode = responseCode;
   return err;
+}
+
+class ByteBudget {
+  private used = 0;
+
+  constructor(private readonly maxBytes: number) {}
+
+  tryReserve(bytes: number): boolean {
+    if (this.used + bytes > this.maxBytes) return false;
+    this.used += bytes;
+    return true;
+  }
+
+  release(bytes: number): void {
+    this.used = Math.max(0, this.used - bytes);
+  }
 }
 
 function sleep(ms: number): Promise<void> {

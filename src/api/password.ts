@@ -1,5 +1,14 @@
-import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import type { ResetSeal } from "../db/repos/settings.js";
+
+function scryptAsync(password: string, salt: string, keylen: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, keylen, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
+}
 
 /** Compare both sides in constant time, including when the lengths differ. */
 export function credentialsMatch(username: string, password: string, expectedUser: string, expectedPassword: string): boolean {
@@ -9,30 +18,30 @@ export function credentialsMatch(username: string, password: string, expectedUse
 }
 
 /** A saved hash replaces the environment password. The username stays the environment one. */
-export function loginOk(
+export async function loginOk(
   username: string,
   password: string,
   expectedUser: string,
   expectedPassword: string,
   storedHash: string | null,
-): boolean {
+): Promise<boolean> {
   if (!digestEqual(username, expectedUser)) return false;
   if (storedHash) return passwordMatches(password, storedHash);
   return digestEqual(password, expectedPassword);
 }
 
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("base64url");
-  const hash = scryptSync(password, salt, 32).toString("base64url");
+  const hash = (await scryptAsync(password, salt, 32)).toString("base64url");
   return `scrypt:${salt}:${hash}`;
 }
 
-export function passwordMatches(password: string, stored: string): boolean {
+export async function passwordMatches(password: string, stored: string): Promise<boolean> {
   const parts = stored.split(":");
   if (parts.length !== 3 || parts[0] !== "scrypt" || !parts[1] || !parts[2]) return false;
   const salt = parts[1];
   const expect = Buffer.from(parts[2], "base64url");
-  const got = scryptSync(password, salt, 32);
+  const got = await scryptAsync(password, salt, 32);
   if (got.length !== expect.length) return false;
   return timingSafeEqual(got, expect);
 }
